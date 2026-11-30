@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/Room-2.7.1-0F9D58?style=flat-square&logo=sqlite&logoColor=white" alt="Room 2.7.1" />
   <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20No%20INTERNET-10B981?style=flat-square" alt="100% Offline" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p>
@@ -207,6 +208,12 @@ app/build/outputs/apk/debug/app-debug.apk
 - [x] **Phase 4**：悬浮卡实时余量刹车警示条、原生 `JobScheduler` 固定账单定时提醒与全局微动效打磨
 - [x] **Phase 5**：底部「资产」Tab（多视角净资产曲线、月历/柱状图收支分析、本地长图分享）与账户安全删除
 - [ ] **持续演进**：整体 UI 美术质感进一步升级、更多国产 ROM 机型真机保活适配与实机预览图补充
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源，你可以自由使用、修改与分发，只需保留原始版权与许可声明。
 
 ---
 
