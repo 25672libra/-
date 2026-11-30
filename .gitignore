@@ -1,0 +1,26 @@
+# Gradle & Build
+.gradle/
+.gradle-home/
+build/
+*/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keystores & secrets
+*.jks
+*.keystore
+signing.properties
+
+# Android Studio / logs
+captures/
+*.hprof
+*.log
+
+# Internal handoff & acceptance reports
+HANDOFF.md
+PHASE*_ACCEPTANCE_REPORT.md

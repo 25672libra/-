@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "tertiary-container": "#00b982",
+          "on-surface": "#d4e4fa",
+          "inverse-surface": "#d4e4fa",
+          "surface-dim": "#051424",
+          "on-tertiary-fixed": "#002114",
+          "on-primary-container": "#00422b",
+          "secondary-container": "#0566d9",
+          "on-error": "#690005",
+          "surface": "#051424",
+          "outline-variant": "#1e3a5f",
+          "on-error-container": "#ffdad6",
+          "secondary": "#adc6ff",
+          "surface-variant": "#16263d",
+          "on-tertiary": "#003825",
+          "surface-tint": "#4edea3",
+          "surface-bright": "#1c2b3c",
+          "on-primary": "#003824",
+          "surface-container-low": "#09172a",
+          "primary-fixed": "#6ffbbe",
+          "error": "#ffb4ab",
+          "on-tertiary-fixed-variant": "#005137",
+          "surface-container": "#0d1c2d",
+          "tertiary": "#45dfa4",
+          "on-secondary-fixed-variant": "#004395",
+          "primary": "#4edea3",
+          "surface-container-high": "#122131",
+          "tertiary-fixed": "#68fcbf",
+          "tertiary-fixed-dim": "#45dfa4",
+          "on-secondary-fixed": "#001a42",
+          "secondary-fixed-dim": "#adc6ff",
+          "secondary-fixed": "#d8e2ff",
+          "surface-container-highest": "#1a2c42",
+          "on-secondary-container": "#e6ecff",
+          "on-surface-variant": "#869fb8",
+          "primary-container": "#10b981",
+          "on-primary-fixed": "#002113",
+          "on-primary-fixed-variant": "#005236",
+          "background": "#051424",
+          "on-background": "#d4e4fa",
+          "surface-container-lowest": "#030c17",
+          "on-secondary": "#002e6a",
+          "primary-fixed-dim": "#4edea3",
+          "error-container": "#93000a",
+          "on-tertiary-container": "#00422c",
+          "outline": "#4b6480",
+          "inverse-on-surface": "#233143",
+          "inverse-primary": "#006c49"
+        },
+        borderRadius: {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        spacing: {
+          "space-xl": "2.5rem",
+          "space-xs": "0.25rem",
+          "margin-desktop": "2.5rem",
+          "margin": "1.25rem",
+          "space-sm": "0.5rem",
+          "space-lg": "1.5rem",
+          "space-md": "1rem",
+          "gutter": "1rem",
+          "gutter-desktop": "1.5rem"
+        },
+        fontFamily: {
+          "body-lg": ["Geist"],
+          "body-md": ["Geist"],
+          "metric-num-md": ["JetBrains Mono"],
+          "body-sm": ["Geist"],
+          "label-sm": ["JetBrains Mono"],
+          "display-lg-mobile": ["Geist"],
+          "label-md": ["JetBrains Mono"],
+          "metric-num-lg": ["JetBrains Mono"],
+          "headline-md": ["Geist"],
+          "display-lg": ["Geist"],
+          "headline-sm": ["Geist"],
+          "headline-lg": ["Geist"]
+        }
+      }
+    }
+  };</script><style>@layer base { html, body { width: 100%; margin: 0; padding: 0; } body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; } } ::-webkit-scrollbar { display: none; }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style></head><body class="bg-[#051424] text-[#F8FAFC] antialiased flex flex-col min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200"><header class="fixed top-0 w-full z-50 pt-safe bg-[#051424]/85 backdrop-blur-xl border-b border-[#1E3A5F]/40"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-xs bg-[#0D1C2D]/95 border border-[#1E3A5F]/60 px-space-sm py-1.5 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.3)]"><span class="material-symbols-outlined text-[16px] text-emerald-400">calendar_today</span><span class="font-label-sm text-xs text-[#E2E8F0] tracking-tight font-medium">11/20 - 12/19</span><span class="w-1 h-1 rounded-full bg-[#38BDF8]/60"></span><span class="font-label-sm text-xs text-[#38BDF8] font-medium">距发生活费 14 天</span></div><div class="flex items-center gap-space-xs"><button aria-label="搜索" class="w-10 h-10 flex items-center justify-center rounded-full text-[#94A3B8] hover:text-[#F8FAFC] active:bg-[#0D1C2D] transition-colors"><span class="material-symbols-outlined text-[20px]">search</span></button><button aria-label="通知" class="w-10 h-10 flex items-center justify-center rounded-full text-[#94A3B8] hover:text-[#F8FAFC] active:bg-[#0D1C2D] transition-colors relative"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-emerald-400 ring-2 ring-[#051424]"></span></button><div class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center ml-0.5 shadow-sm border border-emerald-400/30"><span class="material-symbols-outlined text-[#051424] text-[18px] font-bold">person</span></div></div></div></header><main class="flex flex-col relative w-full pt-16 pb-28 bg-[#051424] px-margin"><div class="flex flex-col w-full gap-y-space-md">
+<!-- 顶部标题与时间窗口切换器 -->
+<div class="flex items-end justify-between px-space-xs pt-2">
+<div class="flex flex-col">
+<h1 class="font-headline-md text-2xl font-bold text-[#F8FAFC] tracking-tight">现金流预测</h1>
+<p class="font-body-sm text-xs text-[#94A3B8] mt-0.5">基于已承诺支出与日常预算测算</p>
+</div>
+<!-- 极简药丸分段器 -->
+<div class="flex items-center p-1 bg-[#0D1C2D] border border-[#1E3A5F]/70 rounded-full shadow-inner">
+<button class="px-3 py-1 rounded-full font-label-sm text-xs bg-emerald-500 text-[#051424] font-semibold shadow-[0_0_12px_rgba(16,185,129,0.35)] transition-all duration-200" id="btn-30d">30 天</button>
+<button class="px-3 py-1 rounded-full font-label-sm text-xs text-[#94A3B8] hover:text-[#F8FAFC] transition-all duration-200" id="btn-90d">90 天</button>
+</div>
+</div>
+<!-- 逐日现金流走势卡片 -->
+<section class="bg-[#0D1C2D] border border-[#1E3A5F]/70 rounded-2xl p-space-md shadow-[0_8px_32px_rgba(0,0,0,0.36)] flex flex-col gap-space-sm relative overflow-hidden">
+<!-- 卡片顶部状态指示 -->
+<div class="flex items-start justify-between gap-space-xs">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+</span>
+<span class="font-label-sm text-xs text-[#94A3B8]">保守预测最低点</span>
+</div>
+<div class="flex items-baseline gap-1.5 mt-0.5">
+<span class="font-metric-num-md text-xl font-bold text-emerald-400 tracking-tight drop-shadow-[0_0_8px_rgba(16,185,129,0.3)]">¥185.00</span>
+<span class="font-label-sm text-xs text-[#64748B]">(12月14日)</span>
+</div>
+</div>
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-xs text-[#94A3B8]">周期净流向</span>
+<span class="font-metric-num-md text-base font-bold text-[#38BDF8] mt-0.5 tracking-tight">+¥380.00</span>
+</div>
+</div>
+<!-- 精致矢量平滑走势图表 -->
+<div class="relative w-full h-[188px] mt-1 select-none">
+<svg class="w-full h-full overflow-visible" fill="none" viewbox="0 0 342 165" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- 面积渐变 -->
+<lineargradient gradientunits="userSpaceOnUse" id="areaGradientDark" x1="0" x2="0" y1="20" y2="135">
+<stop offset="0%" stop-color="#10B981" stop-opacity="0.32"></stop>
+<stop offset="60%" stop-color="#0284C7" stop-opacity="0.10"></stop>
+<stop offset="100%" stop-color="#051424" stop-opacity="0.0"></stop>
+</lineargradient>
+<!-- 主曲线渐变 -->
+<lineargradient gradientunits="userSpaceOnUse" id="lineStrokeDark" x1="12" x2="330" y1="40" y2="35">
+<stop offset="0%" stop-color="#38BDF8"></stop>
+<stop offset="60%" stop-color="#34D399"></stop>
+<stop offset="100%" stop-color="#10B981"></stop>
+</lineargradient>
+<!-- 跌破警戒面积 -->
+<lineargradient gradientunits="userSpaceOnUse" id="simAreaGradientDark" x1="0" x2="0" y1="120" y2="155">
+<stop offset="0%" stop-color="#F43F5E" stop-opacity="0.25"></stop>
+<stop offset="100%" stop-color="#F43F5E" stop-opacity="0.02"></stop>
+</lineargradient>
+<filter height="160%" id="glowDark" width="160%" x="-30%" y="-30%">
+<fegaussianblur in="SourceGraphic" stddeviation="2"></fegaussianblur>
+<femerge>
+<femergenode></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+</defs>
+<!-- 背景网格极淡辅助线 -->
+<line stroke="#1E3A5F" stroke-opacity="0.4" stroke-width="1" x1="8" x2="334" y1="40" y2="40"></line>
+<line stroke="#1E3A5F" stroke-opacity="0.4" stroke-width="1" x1="8" x2="334" y1="80" y2="80"></line>
+<!-- ¥0 警戒线 -->
+<g opacity="0.9">
+<line stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3" stroke-width="1" x1="8" x2="334" y1="126" y2="126"></line>
+<text fill="#64748B" font-family="JetBrains Mono" font-size="9" font-weight="500" text-anchor="end" x="334" y="121">¥0 警戒基准</text>
+</g>
+<!-- 模拟后虚线下沉走势 (动态展示模拟冲击) -->
+<path d="M 12 55 C 60 72 130 92 180 120 C 215 142 245 146 260 144 C 275 140 285 105 330 68" id="simPath" opacity="0.85" stroke="#F43F5E" stroke-dasharray="4 3" stroke-width="1.8"></path>
+<path d="M 180 120 C 215 142 245 146 260 144 C 275 140 285 105 330 68 L 330 126 L 180 126 Z" fill="url(#simAreaGradientDark)"></path>
+<!-- 面积阴影 -->
+<path d="M 12 55 C 60 70 125 78 170 94 C 210 108 238 116 260 114 C 278 112 284 82 296 46 C 304 28 316 25 330 24 L 330 126 L 12 126 Z" fill="url(#areaGradientDark)"></path>
+<!-- 主平滑走势实线 -->
+<path d="M 12 55 C 60 70 125 78 170 94 C 210 108 238 116 260 114 C 278 112 284 82 296 46 C 304 28 316 25 330 24" filter="url(#glowDark)" stroke="url(#lineStrokeDark)" stroke-linecap="round" stroke-width="2.75"></path>
+<!-- 起始点 -->
+<circle cx="12" cy="55" fill="#38BDF8" r="3.5"></circle>
+<!-- 最低谷底锚点（12/14）发光标注 -->
+<circle cx="260" cy="114" fill="#10B981" opacity="0.4" r="8"></circle>
+<circle cx="260" cy="114" fill="#051424" r="4.5" stroke="#34D399" stroke-width="2.5"></circle>
+<!-- 模拟后负值低点描点 -->
+<circle cx="260" cy="144" fill="#F43F5E" r="3.5"></circle>
+<!-- 发薪入账攀升点（12/19） -->
+<circle cx="296" cy="46" fill="#10B981" r="3.5"></circle>
+</svg>
+<!-- 谷底浮标微标签（气泡标牌） -->
+<div class="absolute left-[200px] top-[70px] pointer-events-none transform -translate-x-1/2 flex flex-col items-center">
+<div class="bg-[#09172A] border border-emerald-500/50 text-emerald-300 px-2 py-0.5 rounded-full shadow-[0_0_12px_rgba(16,185,129,0.25)] flex items-center gap-1 text-[10px] font-metric-num-md tracking-tight whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+<span>¥185 触底</span>
+</div>
+<div class="w-1.5 h-1.5 rotate-45 -mt-0.5 bg-[#09172A] border-r border-b border-emerald-500/50"></div>
+</div>
+<!-- 发薪入账微徽标 -->
+<div class="absolute right-3 top-1 pointer-events-none flex items-center gap-1 bg-[#102136] border border-emerald-500/30 px-2 py-0.5 rounded-md text-[10px] font-label-sm text-emerald-400 font-medium">
+<span class="material-symbols-outlined text-[13px]">savings</span>
+<span>+¥2,500 发薪</span>
+</div>
+<!-- X轴时间刻度 -->
+<div class="absolute bottom-0 inset-x-0 flex justify-between text-[11px] font-label-sm text-[#64748B] px-1 select-none">
+<span>11/20 (今天)</span>
+<span>11/30</span>
+<span class="text-emerald-400 font-semibold">12/14 谷底</span>
+<span class="text-[#38BDF8] font-medium">12/19 发薪</span>
+</div>
+</div>
+<!-- 图表参数轻量控制胶囊 -->
+<div class="flex items-center gap-2 pt-2 border-t border-[#1E3A5F]/50">
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#102136] border border-[#1E3A5F]/60 active:bg-[#16263D] transition-colors">
+<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]"></span>
+<span class="font-label-sm text-xs text-[#E2E8F0]">计入预期收入</span>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#102136] border border-[#1E3A5F]/60 active:bg-[#16263D] transition-colors">
+<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]"></span>
+<span class="font-label-sm text-xs text-[#E2E8F0]">计入每日餐饮额度</span>
+</button>
+</div>
+</section>
+<!-- 购买模拟卡片（交互核心区） -->
+<section class="bg-[#0D1C2D] border border-[#1E3A5F]/70 rounded-2xl p-space-md shadow-[0_8px_32px_rgba(0,0,0,0.36)] flex flex-col gap-space-md">
+<!-- 标题与释义 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-[#16263D] border border-[#1E3A5F] flex items-center justify-center text-emerald-400">
+<span class="material-symbols-outlined text-[18px]">calculate</span>
+</div>
+<h2 class="font-headline-sm text-base font-bold text-[#F8FAFC] tracking-tight">买前模拟 · 测算余量</h2>
+</div>
+<button class="w-6 h-6 rounded-full bg-[#16263D] flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC]" title="模拟说明">
+<span class="material-symbols-outlined text-[14px]">help_outline</span>
+</button>
+</div>
+<!-- 紧凑表单录入行 -->
+<div class="flex items-center justify-between gap-space-sm bg-[#09172A] border border-[#1E3A5F]/80 p-2.5 rounded-2xl">
+<div class="flex items-baseline gap-1 pl-2">
+<span class="font-metric-num-md text-xl text-[#94A3B8] font-bold">¥</span>
+<input class="w-28 bg-transparent font-metric-num-lg text-2xl text-[#F8FAFC] font-bold tracking-tight focus:outline-none p-0 selection:bg-emerald-500/40 selection:text-emerald-300" id="sim-input" type="text" value="499.00"/>
+</div>
+<div class="flex items-center gap-1.5">
+<div class="flex items-center gap-0.5 px-2.5 py-1.5 rounded-xl bg-[#16263D] border border-[#1E3A5F] text-[#E2E8F0] shadow-xs font-label-md text-xs cursor-pointer active:scale-95 transition-transform hover:border-emerald-500/50">
+<span>今天</span>
+<span class="material-symbols-outlined text-[14px] text-[#94A3B8]">arrow_drop_down</span>
+</div>
+<div class="flex items-center gap-0.5 px-2.5 py-1.5 rounded-xl bg-[#16263D] border border-[#1E3A5F] text-[#E2E8F0] shadow-xs font-label-md text-xs cursor-pointer active:scale-95 transition-transform hover:border-emerald-500/50">
+<span>支付宝</span>
+<span class="material-symbols-outlined text-[14px] text-[#94A3B8]">arrow_drop_down</span>
+</div>
+</div>
+</div>
+<!-- 模拟前后对比面板 -->
+<div class="bg-[#09172A] border border-[#1E3A5F]/70 rounded-2xl p-space-sm flex flex-col gap-space-sm">
+<div class="grid grid-cols-2 gap-2 relative items-center">
+<!-- 模拟前 -->
+<div class="flex flex-col bg-[#102136] border border-[#1E3A5F]/50 p-3 rounded-xl">
+<span class="font-label-sm text-[11px] text-[#94A3B8]">模拟前最低余量</span>
+<span class="font-metric-num-md text-lg font-bold text-emerald-400 mt-1">¥185.00</span>
+<span class="font-label-sm text-[11px] text-[#64748B] mt-0.5">12/14 保持正向</span>
+</div>
+<!-- 模拟后（击穿） -->
+<div class="flex flex-col bg-[#102136] border border-rose-500/30 p-3 rounded-xl">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] text-[#94A3B8]">模拟后最低余量</span>
+<span class="w-2 h-2 rounded-full bg-[#F43F5E] shadow-[0_0_6px_rgba(244,63,94,0.7)]"></span>
+</div>
+<span class="font-metric-num-md text-lg font-bold text-[#F43F5E] mt-1">-¥314.00</span>
+<span class="font-label-sm text-[11px] text-[#F43F5E] font-medium mt-0.5">击穿安全水位</span>
+</div>
+<!-- 居中转换箭头指示 -->
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#1A2C42] border border-[#1E3A5F] shadow-md flex items-center justify-center text-[#94A3B8] pointer-events-none">
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</div>
+</div>
+<!-- 智能建议反馈警示条 -->
+<div class="flex items-start gap-2 bg-rose-500/15 border border-rose-500/35 p-3 rounded-xl">
+<span class="material-symbols-outlined text-[#F43F5E] text-[18px] mt-0.5 shrink-0">crisis_alert</span>
+<div class="flex flex-col gap-0.5">
+<p class="font-label-md text-xs text-rose-300 font-bold">12月14日 将产生 ¥314.00 缺口</p>
+<p class="font-body-sm text-[11px] text-[#94A3B8] leading-tight">建议推迟至 12/19 发薪后购买，或未来 24 天每日缩减支出 ¥13.08</p>
+</div>
+</div>
+</div>
+<!-- 确认并转为真实支出次级高质感操作按钮 -->
+<button class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#051424] font-label-md text-sm font-bold tracking-tight flex items-center justify-center gap-1.5 shadow-[0_4px_16px_rgba(16,185,129,0.3)] active:scale-[0.985] transition-all">
+<span class="material-symbols-outlined text-[19px]">shopping_bag</span>
+<span>确认购买并转为真实支出</span>
+</button>
+</section>
+<!-- 贴心微提示与说明区域 -->
+<div class="flex items-center justify-center gap-1.5 py-1 text-center text-[#64748B]">
+<span class="material-symbols-outlined text-[14px]">format_image_left</span>
+<span class="font-label-sm text-xs">智能模拟仅在本地沙盒运算，不影响实际账目</span>
+</div>
+</div>
+<script>
+  // 30天与90天切换动效
+  const btn30 = document.getElementById('btn-30d');
+  const btn90 = document.getElementById('btn-90d');
+
+  if (btn30 && btn90) {
+    btn30.addEventListener('click', () => {
+      btn30.className = "px-3 py-1 rounded-full font-label-sm text-xs bg-emerald-500 text-[#051424] font-semibold shadow-[0_0_12px_rgba(16,185,129,0.35)] transition-all duration-200";
+      btn90.className = "px-3 py-1 rounded-full font-label-sm text-xs text-[#94A3B8] hover:text-[#F8FAFC] transition-all duration-200";
+    });
+    btn90.addEventListener('click', () => {
+      btn90.className = "px-3 py-1 rounded-full font-label-sm text-xs bg-emerald-500 text-[#051424] font-semibold shadow-[0_0_12px_rgba(16,185,129,0.35)] transition-all duration-200";
+      btn30.className = "px-3 py-1 rounded-full font-label-sm text-xs text-[#94A3B8] hover:text-[#F8FAFC] transition-all duration-200";
+    });
+  }
+
+  // 同步高亮底部导航栏第3个Tab "预测"
+  const forecastTab = document.querySelector('nav a[data-path="forecast"]');
+  if (forecastTab) {
+    document.querySelectorAll('nav a').forEach(a => {
+      a.classList.remove('text-emerald-400', 'font-medium');
+      a.classList.add('text-[#869FB8]');
+    });
+    forecastTab.classList.remove('text-[#869FB8]');
+    forecastTab.classList.add('text-emerald-400', 'font-medium');
+    const icon = forecastTab.querySelector('.material-symbols-outlined');
+    if (icon) {
+      icon.style.fontVariationSettings = "'FILL' 1";
+    }
+  }
+</script></main><div class="fixed bottom-24 right-5 z-50"><button aria-label="记一笔" class="w-14 h-14 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-[#051424] shadow-[0_0_24px_rgba(16,185,129,0.45)] border border-emerald-300/40 active:scale-95 transition-all flex items-center justify-center group"><span class="material-symbols-outlined text-[28px] font-bold text-[#051424] transition-transform group-active:rotate-90">add</span></button></div><nav class="fixed bottom-0 w-full z-40 pb-safe bg-[#09172A]/90 backdrop-blur-xl border-t border-[#1E3A5F]/80 shadow-[0_-4px_20px_rgba(0,0,0,0.4)]" data-active-classes="text-emerald-400 font-medium"><div class="flex justify-around items-center h-16 px-space-sm"><a class="flex flex-col items-center justify-center min-w-[56px] h-12 text-[#869FB8] hover:text-[#F8FAFC] transition-colors" data-path="remaining-buffer" href="#"><span class="material-symbols-outlined text-[22px]">account_balance_wallet</span><span class="font-label-sm text-xs mt-0.5 tracking-tight">余量</span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-12 text-[#869FB8] hover:text-[#F8FAFC] transition-colors" data-path="ledger" href="#"><span class="material-symbols-outlined text-[22px]">receipt_long</span><span class="font-label-sm text-xs mt-0.5 tracking-tight">账本</span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-12 text-emerald-400 font-medium transition-colors" data-path="forecast" href="#"><span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">trending_up</span><span class="font-label-sm text-xs mt-0.5 tracking-tight">预测</span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-12 text-[#869FB8] hover:text-[#F8FAFC] transition-colors" data-path="profile" href="#"><span class="material-symbols-outlined text-[22px]">person_outline</span><span class="font-label-sm text-xs mt-0.5 tracking-tight">我的</span></a></div></nav></body></html>

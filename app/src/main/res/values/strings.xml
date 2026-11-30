@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">余量</string>
+    <string name="notification_listener_label">余量自动记账通知监听</string>
+    <string name="accessibility_service_label">余量自动记账支付页识别</string>
+    <string name="accessibility_service_description">仅在本地离线识别微信、支付宝、云闪付的支付成功页及微信好友转账结果页以辅助自动记账，绝不联网或上传任何屏幕内容。</string>
+</resources>

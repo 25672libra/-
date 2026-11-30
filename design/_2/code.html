@@ -1,0 +1,411 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账本与快速记账 - 余量</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans SC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            surface: {
+              DEFAULT: '#F7F8FA',
+              card: '#FFFFFF',
+              border: '#ECEEF2',
+              muted: '#F1F3F6',
+            },
+            charcoal: {
+              DEFAULT: '#111827',
+              secondary: '#4B5563',
+              tertiary: '#9CA3AF',
+            },
+            accent: {
+              green: '#10B981',
+              blue: '#3B82F6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Hide scrollbar */
+    ::-webkit-scrollbar {
+      display: none;
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-0 m-0">
+
+  <!-- Mobile Viewport: 390px x 844px -->
+  <div class="relative w-[390px] h-[844px] bg-[#F7F8FA] overflow-hidden flex flex-col font-sans select-none shadow-2xl">
+
+    <!-- ==================== BACKGROUND: 账本流水主页 ==================== -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+      
+      <!-- Top Status Bar & Navigation -->
+      <div class="pt-3 px-5 pb-2 flex items-center justify-between">
+        <!-- Month Selector Capsule -->
+        <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#ECEEF2] shadow-sm text-xs font-semibold text-[#111827]">
+          <span>2026年11月</span>
+          <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </button>
+
+        <!-- Search & Filter Icons -->
+        <div class="flex items-center gap-2">
+          <button class="w-8 h-8 rounded-full bg-white border border-[#ECEEF2] flex items-center justify-center text-gray-600 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+          </button>
+          <button class="w-8 h-8 rounded-full bg-white border border-[#ECEEF2] flex items-center justify-center text-gray-600 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Bar -->
+      <div class="mx-5 mb-2 px-3.5 py-2 rounded-xl bg-white border border-[#ECEEF2] flex items-center justify-between text-xs shadow-sm">
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-1.5">
+            <span class="text-gray-400">支出</span>
+            <span class="tabular font-semibold text-[#111827]">¥1,842.00</span>
+          </div>
+          <div class="h-3 w-[1px] bg-gray-200"></div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-gray-400">收入</span>
+            <span class="tabular font-semibold text-emerald-600">¥2,500.00</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-[11px] text-gray-400 font-medium">
+          <span>结余</span>
+          <span class="tabular font-semibold text-gray-700">+¥658.00</span>
+        </div>
+      </div>
+
+      <!-- Transactions List (Background Content) -->
+      <div class="flex-1 overflow-y-auto px-5 space-y-3 pb-24">
+        
+        <!-- Group 1: 11月20日 今天 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-[#ECEEF2] shadow-sm">
+          <div class="flex justify-between items-center text-[11px] text-gray-400 pb-2.5 border-b border-gray-100">
+            <span class="font-medium text-gray-600">11月20日 · 今天</span>
+            <span class="tabular text-gray-500">支 ¥38.00</span>
+          </div>
+          <div class="divide-y divide-gray-50 pt-1">
+            <!-- Row 1 -->
+            <div class="py-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"></path>
+                    <line x1="6" y1="1" x2="6" y2="4"></line>
+                    <line x1="10" y1="1" x2="10" y2="4"></line>
+                    <line x1="14" y1="1" x2="14" y2="4"></line>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-[#111827]">星巴克冷萃咖啡</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-blue-50 text-blue-600 font-medium">AA 1/3</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">14:20 · 微信零钱</div>
+                </div>
+              </div>
+              <div class="tabular text-xs font-bold text-[#111827]">-¥28.00</div>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="py-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-[#111827]">便利蜂金枪鱼三明治</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">08:45 · 支付宝</div>
+                </div>
+              </div>
+              <div class="tabular text-xs font-bold text-[#111827]">-¥10.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 2: 11月19日 昨天 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-[#ECEEF2] shadow-sm">
+          <div class="flex justify-between items-center text-[11px] text-gray-400 pb-2.5 border-b border-gray-100">
+            <span class="font-medium text-gray-600">11月19日 · 昨天</span>
+            <span class="tabular text-gray-500">支 ¥185.00 · 收 ¥120.00</span>
+          </div>
+          <div class="divide-y divide-gray-50 pt-1">
+            <!-- Row 3 -->
+            <div class="py-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 16l-7 7-7-7m14-8l-7 7-7-7"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-[#111827]">滴滴快车 (企业报销预付)</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-500 font-medium">不计入预算</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">21:10 · 招商银行卡</div>
+                </div>
+              </div>
+              <div class="tabular text-xs font-bold text-gray-500">-¥65.00</div>
+            </div>
+
+            <!-- Row 4 (Refund) -->
+            <div class="py-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-[#111827]">优衣库退货返款</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-600 font-medium">已退款</span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">16:30 · 微信零钱</div>
+                </div>
+              </div>
+              <div class="tabular text-xs font-bold text-emerald-600">+¥120.00</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ==================== BACKDROP OVERLAY ==================== -->
+    <div class="absolute inset-0 bg-[#0B132B]/35 backdrop-blur-[1.5px] z-10 transition-opacity"></div>
+
+    <!-- ==================== FOREGROUND: BOTTOM SHEET DRAWER ==================== -->
+    <div class="absolute bottom-0 inset-x-0 bg-white rounded-t-[28px] shadow-[0_-12px_40px_rgba(0,0,0,0.12)] border-t border-[#ECEEF2] z-20 flex flex-col pt-2.5 pb-5 px-5 animate-slide-up">
+      
+      <!-- Drag Handle -->
+      <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-3"></div>
+
+      <!-- Segmented Control: 支出 / 收入 / 转账 -->
+      <div class="flex bg-[#F1F3F6] p-1 rounded-xl mb-3.5">
+        <button class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-[#111827] text-white shadow-sm transition-all text-center">
+          支出
+        </button>
+        <button class="flex-1 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all text-center">
+          收入
+        </button>
+        <button class="flex-1 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all text-center">
+          转账
+        </button>
+      </div>
+
+      <!-- Core Amount Display & Account Capsule -->
+      <div class="flex items-baseline justify-between py-1 mb-2 border-b border-[#ECEEF2]">
+        <div class="flex items-baseline">
+          <span class="text-2xl font-bold text-[#111827] mr-1">¥</span>
+          <span class="tabular text-[38px] leading-tight font-extrabold text-[#111827] tracking-tight">38.00</span>
+          <span class="inline-block w-[2px] h-7 bg-[#10B981] ml-1.5 translate-y-0.5 animate-pulse rounded-full"></span>
+        </div>
+
+        <!-- Account Pill -->
+        <button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7F8FA] border border-[#ECEEF2] text-[11px] font-medium text-gray-700 hover:bg-gray-100 transition-colors">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>微信零钱</span>
+          <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Category Grid (2 rows x 4 cols) -->
+      <div class="grid grid-cols-4 gap-2 mb-3">
+        <!-- 餐饮 (Active) -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-[#F1F3F6] border border-gray-300 cursor-pointer">
+          <div class="w-7 h-7 rounded-lg bg-[#111827] text-white flex items-center justify-center mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+            </svg>
+          </div>
+          <span class="text-[11px] font-bold text-[#111827]">餐饮</span>
+        </div>
+
+        <!-- 交通 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer">
+          <div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-gray-600">交通</span>
+        </div>
+
+        <!-- 日用 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer"><div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></div><span class="text-[11px] font-medium text-gray-600">订阅</span></div>
+
+        <!-- 娱乐 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer">
+          <div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-gray-600">娱乐</span>
+        </div>
+
+        <!-- 服饰 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer"><div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg></div><span class="text-[11px] font-medium text-gray-600">购物</span></div>
+
+        <!-- 医疗 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer">
+          <div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-gray-600">医疗</span>
+        </div>
+
+        <!-- 学习 -->
+        
+
+        <!-- 其他 -->
+        <div class="flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-white border border-transparent hover:bg-gray-50 cursor-pointer">
+          <div class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center mb-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z"></path>
+            </svg>
+          </div>
+          <span class="text-[11px] font-medium text-gray-600">其他</span>
+        </div>
+      </div>
+
+      <!-- Quick Action Pills Row -->
+      <div class="flex items-center gap-2 mb-3 overflow-x-auto pb-0.5">
+        <button class="flex items-center gap-1 px-3 py-1.2 rounded-full bg-[#F7F8FA] border border-[#ECEEF2] text-[11px] font-medium text-gray-600 hover:text-gray-900 whitespace-nowrap">
+          <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+          </svg>
+          <span>备注</span>
+        </button>
+        <button class="flex items-center gap-1 px-3 py-1.2 rounded-full bg-[#F7F8FA] border border-[#ECEEF2] text-[11px] font-medium text-gray-600 hover:text-gray-900 whitespace-nowrap">
+          <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+          </svg>
+          <span>AA 均摊</span>
+        </button>
+        <button class="flex items-center gap-1 px-3 py-1.2 rounded-full bg-[#F7F8FA] border border-[#ECEEF2] text-[11px] font-medium text-gray-600 hover:text-gray-900 whitespace-nowrap">
+          <span class="w-2.5 h-2.5 rounded-full border border-gray-400 flex items-center justify-center text-[8px]">×</span>
+          <span>不计入预算</span>
+        </button>
+      </div>
+
+      <!-- Flat Keypad & Save Button (4 columns x 4 rows) -->
+      <div class="grid grid-cols-4 gap-1.5 select-none">
+        
+        <!-- Key 1 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          1
+        </button>
+        <!-- Key 2 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          2
+        </button>
+        <!-- Key 3 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          3
+        </button>
+        <!-- Key Backspace -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-base font-semibold text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          <svg class="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414-6.414a2 2 0 011.414-.586H19a2 2 0 012 2v10a2 2 0 01-2 2h-8.172a2 2 0 01-1.414-.586L3 12z"></path>
+          </svg>
+        </button>
+
+        <!-- Key 4 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          4
+        </button>
+        <!-- Key 5 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          5
+        </button>
+        <!-- Key 6 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          6
+        </button>
+        
+        <!-- Key Today/Date Note -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-xs font-semibold text-gray-600 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          今天
+        </button>
+
+        <!-- Key 7 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          7
+        </button>
+        <!-- Key 8 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          8
+        </button>
+        <!-- Key 9 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          9
+        </button>
+
+        <!-- Save Button (Spans 2 Rows on Col 4) -->
+        <button class="row-span-2 rounded-xl bg-[#111827] text-white flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all hover:bg-black">
+          <span class="text-sm font-bold tracking-wider">保存</span>
+          <span class="text-[10px] text-emerald-400 mt-0.5 tabular font-medium">¥38.00</span>
+        </button>
+
+        <!-- Key Dot . -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-xl font-bold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          .
+        </button>
+        <!-- Key 0 -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-lg font-semibold tabular text-[#111827] flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          0
+        </button>
+        <!-- Key C (Clear) -->
+        <button class="h-11 rounded-xl bg-[#F7F8FA] text-xs font-semibold text-gray-500 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all">
+          清空
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+
+
+</body></html>
