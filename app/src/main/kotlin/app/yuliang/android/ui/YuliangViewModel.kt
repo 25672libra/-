@@ -938,8 +938,14 @@ class YuliangViewModel(
             val epoch = uiState.value.currentEpoch
             runCatching {
                 ledgerRepository.saveTransaction(command, epoch, operationId)
-            }.onSuccess {
-                _messages.tryEmit("已保存")
+            }.onSuccess { affectedIds ->
+                val batchCount = (affectedIds.size - 1).coerceAtLeast(0)
+                val msg = if (batchCount > 0) {
+                    "已保存，并同步归类其余 $batchCount 笔同名流水"
+                } else {
+                    "已保存"
+                }
+                _messages.tryEmit(msg)
                 onSaved()
             }.onFailure { err ->
                 val msg = err.message ?: "保存失败"

@@ -14,6 +14,8 @@ import app.yuliang.core.calendar.AccountingPeriod
 import app.yuliang.core.calendar.LedgerDate
 import app.yuliang.core.capture.CaptureFieldLock
 import app.yuliang.core.ledger.BalanceCalculator
+import app.yuliang.core.ledger.SameNameCandidate
+import app.yuliang.core.ledger.SameNameCategoryMatcher
 import app.yuliang.core.model.AccountSnapshot
 import app.yuliang.core.model.AccountType
 import app.yuliang.core.model.AdjustmentDirection
@@ -448,6 +450,8 @@ class LedgerRepository(
         val aaShares: Int = 0,
         val allowNegative: Boolean = false,
         val expectedRevision: Int? = null,
+        val applyCategoryToSameName: Boolean = false,
+        val sameNameBatchTxIds: List<String>? = null,
     )
 
     suspend fun saveTransaction(
@@ -459,6 +463,8 @@ class LedgerRepository(
             "tx", cmd.id, cmd.type, cmd.date, cmd.amountMinor, cmd.accountId, cmd.toAccountId,
             cmd.categoryId, cmd.sourceId, cmd.direction, cmd.reason?.trim(), cmd.counterparty.trim(),
             cmd.note.trim(), cmd.budgetExcluded, cmd.aaShares, cmd.allowNegative, cmd.expectedRevision,
+            cmd.applyCategoryToSameName,
+            cmd.sameNameBatchTxIds?.sorted()?.joinToString(","),
         ).joinToString("|")
 
         return executeCommand(operationId, expectedEpoch, "saveTransaction", payloadKey) {
@@ -684,7 +690,73 @@ class LedgerRepository(
                 }
             }
 
-            listOf(entity.id)
+            val batchUpdatedIds = ArrayList<String>()
+            val targetCategoryId = entity.categoryId
+            if (cmd.applyCategoryToSameName && targetCategoryId != null) {
+                val spec = SameNameCategoryMatcher.resolveSpec(
+                    type = entity.type,
+                    counterparty = entity.counterparty,
+                    note = entity.note,
+                    targetCategoryId = targetCategoryId,
+                    refundMark = entity.refundMark,
+                )
+                if (spec != null) {
+                    val rawCandidates = ledgerDao.getTransactionsForBatchRecategorize(
+                        type = entity.type,
+                        excludeId = entity.id,
+                        targetCategoryId = targetCategoryId,
+                    )
+                    val validAllIds = SameNameCategoryMatcher.findMatchingIds(
+                        spec = spec,
+                        targetType = entity.type,
+                        targetCategoryId = targetCategoryId,
+                        excludeTxId = entity.id,
+                        candidates = rawCandidates.map { tx ->
+                            SameNameCandidate(
+                                id = tx.id,
+                                type = tx.type,
+                                categoryId = tx.categoryId,
+                                counterparty = tx.counterparty,
+                                note = tx.note,
+                                refundMark = tx.refundMark,
+                            )
+                        },
+                    ).allMatchedIds
+                    val validSet = validAllIds.toHashSet()
+                    val matchedSet = if (cmd.sameNameBatchTxIds != null) {
+                        cmd.sameNameBatchTxIds.filterTo(HashSet()) { it in validSet }
+                    } else {
+                        validSet
+                    }
+                    if (matchedSet.isNotEmpty()) {
+                        for (other in rawCandidates) {
+                            if (other.id !in matchedSet) continue
+                            ledgerDao.upsertTransaction(
+                                other.copy(
+                                    categoryId = targetCategoryId,
+                                    revision = other.revision + 1,
+                                    updatedAt = now,
+                                ),
+                            )
+                            val otherPending = captureDao.getPendingByLinkedTxId(other.id)
+                            if (otherPending != null) {
+                                captureDao.updatePending(
+                                    otherPending.copy(
+                                        suggestedCategoryId = targetCategoryId,
+                                        userEditedFieldsMask = CaptureFieldLock.lock(
+                                            otherPending.userEditedFieldsMask,
+                                            CaptureFieldLock.CATEGORY,
+                                        ),
+                                    ),
+                                )
+                            }
+                            batchUpdatedIds += other.id
+                        }
+                    }
+                }
+            }
+
+            listOf(entity.id) + batchUpdatedIds
         }
     }
 

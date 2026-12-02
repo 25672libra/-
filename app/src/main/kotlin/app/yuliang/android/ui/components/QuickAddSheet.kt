@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,10 +30,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,7 +69,11 @@ import app.yuliang.android.data.db.entity.TransactionEntity
 import app.yuliang.android.data.repository.LedgerRepository
 import app.yuliang.android.ui.theme.YuliangTheme
 import app.yuliang.core.calendar.LedgerDate
+import app.yuliang.core.ledger.SameNameCandidate
+import app.yuliang.core.ledger.SameNameCategoryMatcher
+import app.yuliang.core.ledger.SameNameMatchScope
 import app.yuliang.core.model.CategoryKind
+import app.yuliang.core.model.RefundMark
 import app.yuliang.core.model.TransactionType
 import app.yuliang.core.money.Money
 import java.util.UUID
@@ -82,6 +90,7 @@ fun QuickAddSheet(
     sources: List<IncomeSourceEntity>,
     todayIso: String,
     editingTransaction: TransactionEntity?,
+    allTransactions: List<TransactionEntity> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (
         command: LedgerRepository.SaveTransactionCommand,
@@ -177,6 +186,74 @@ fun QuickAddSheet(
     var showAaDialog by remember { mutableStateOf(false) }
     var showSourceDialog by remember { mutableStateOf(false) }
     var showDateDialog by remember { mutableStateOf(false) }
+    var showBatchPreviewDialog by remember { mutableStateOf(false) }
+
+    val sameNameMatch = remember(
+        allTransactions,
+        editingTransaction,
+        txType,
+        selectedCategoryId,
+        counterpartyText,
+        noteText,
+    ) {
+        val spec = SameNameCategoryMatcher.resolveSpec(
+            type = txType,
+            counterparty = counterpartyText,
+            note = noteText,
+            targetCategoryId = selectedCategoryId,
+            refundMark = editingTransaction?.refundMark ?: RefundMark.NONE,
+        ) ?: return@remember null
+        val candidates = allTransactions.map { tx ->
+            SameNameCandidate(
+                id = tx.id,
+                type = tx.type,
+                categoryId = tx.categoryId,
+                counterparty = tx.counterparty,
+                note = tx.note,
+                refundMark = tx.refundMark,
+            )
+        }
+        SameNameCategoryMatcher.findMatchingIds(
+            spec = spec,
+            targetType = txType,
+            targetCategoryId = selectedCategoryId,
+            excludeTxId = editingTransaction?.id,
+            candidates = candidates,
+            sourceCategoryId = editingTransaction?.categoryId,
+        ).takeIf { it.allCount > 0 }
+    }
+
+    var userCustomizedBatch by remember(editingTransaction, txType, selectedCategoryId) {
+        mutableStateOf(false)
+    }
+    val categoryChangedInEdit = editingTransaction != null &&
+        editingTransaction.type == txType &&
+        selectedCategoryId.isNotEmpty() &&
+        selectedCategoryId != editingTransaction.categoryId
+
+    val defaultRecommendedIds = remember(sameNameMatch, categoryChangedInEdit) {
+        val m = sameNameMatch ?: return@remember emptySet<String>()
+        if (categoryChangedInEdit && m.spec.recommendedDefaultOn && m.sameSourceCount > 0) {
+            m.sameSourceCategoryIds.toSet()
+        } else {
+            emptySet()
+        }
+    }
+    var selectedBatchIds by remember(editingTransaction, txType, selectedCategoryId) {
+        mutableStateOf(defaultRecommendedIds)
+    }
+    var applyCategoryToSameName by remember(editingTransaction, txType, selectedCategoryId) {
+        mutableStateOf(defaultRecommendedIds.isNotEmpty())
+    }
+    if (!userCustomizedBatch) {
+        if (selectedBatchIds != defaultRecommendedIds) {
+            selectedBatchIds = defaultRecommendedIds
+        }
+        val expectedOn = defaultRecommendedIds.isNotEmpty()
+        if (applyCategoryToSameName != expectedOn) {
+            applyCategoryToSameName = expectedOn
+        }
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -207,6 +284,12 @@ fun QuickAddSheet(
 
         errorText = null
         isSaving = true
+        val effectiveBatchIds = if (applyCategoryToSameName && sameNameMatch != null) {
+            val validSet = sameNameMatch.allMatchedIds.toHashSet()
+            selectedBatchIds.filter { it in validSet }
+        } else {
+            emptyList()
+        }
         val cmd = LedgerRepository.SaveTransactionCommand(
             id = editingTransaction?.id ?: UUID.randomUUID().toString(),
             type = txType,
@@ -222,6 +305,8 @@ fun QuickAddSheet(
             aaShares = if (txType == TransactionType.EXPENSE) aaShares else 0,
             allowNegative = allowNegative,
             expectedRevision = editingTransaction?.revision,
+            applyCategoryToSameName = effectiveBatchIds.isNotEmpty(),
+            sameNameBatchTxIds = effectiveBatchIds.takeIf { it.isNotEmpty() },
         )
         onSave(
             cmd,
@@ -411,6 +496,96 @@ fun QuickAddSheet(
             }
 
             Spacer(Modifier.height(spacing.sm))
+
+            if (sameNameMatch != null && txType != TransactionType.TRANSFER) {
+                val targetCatName = visibleCategories.find { it.id == selectedCategoryId }?.name ?: "目标分类"
+                val validSet = sameNameMatch.allMatchedIds.toHashSet()
+                val currentSelectedCount = selectedBatchIds.count { it in validSet }
+                val checked = applyCategoryToSameName && currentSelectedCount > 0
+                val summaryText = when {
+                    checked && sameNameMatch.sameSourceCount in 1 until sameNameMatch.allCount &&
+                        currentSelectedCount == sameNameMatch.sameSourceCount ->
+                        "同时归类同原分类 $currentSelectedCount/${sameNameMatch.allCount} 笔「${sameNameMatch.spec.displayName}」"
+                    checked ->
+                        "同时归类 $currentSelectedCount 笔「${sameNameMatch.spec.displayName}」→「$targetCatName」"
+                    sameNameMatch.sameSourceCount == 0 ->
+                        "另有 ${sameNameMatch.allCount} 笔已归其他分类的「${sameNameMatch.spec.displayName}」"
+                    else ->
+                        "另有 ${sameNameMatch.allCount} 笔同名「${sameNameMatch.spec.displayName}」，点此同步"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(radius.sm))
+                        .background(if (checked) colors.statusSafeSoft else colors.surfaceVariant)
+                        .border(
+                            width = spacing.hairline,
+                            color = if (checked) colors.statusSafeBorder else colors.outlineSubtle,
+                            shape = RoundedCornerShape(radius.sm),
+                        )
+                        .padding(start = spacing.sm, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(radius.xs))
+                            .clickable {
+                                userCustomizedBatch = true
+                                if (checked) {
+                                    applyCategoryToSameName = false
+                                } else {
+                                    val targetPool = if (selectedBatchIds.any { it in validSet }) {
+                                        selectedBatchIds.filterTo(HashSet()) { it in validSet }
+                                    } else if (sameNameMatch.sameSourceCount > 0) {
+                                        sameNameMatch.sameSourceCategoryIds.toSet()
+                                    } else {
+                                        sameNameMatch.allMatchedIds.toSet()
+                                    }
+                                    selectedBatchIds = targetPool
+                                    applyCategoryToSameName = targetPool.isNotEmpty()
+                                }
+                            }
+                            .padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (checked) colors.statusSafe else colors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = summaryText,
+                            style = typography.caption,
+                            color = if (checked) colors.statusSafe else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(radius.pill),
+                        color = colors.surface,
+                        border = BorderStroke(spacing.hairline, if (checked) colors.statusSafeBorder else colors.outlineSubtle),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(radius.pill))
+                            .clickable { showBatchPreviewDialog = true },
+                    ) {
+                        Text(
+                            text = "明细",
+                            style = typography.numericCaption,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(spacing.xs))
+            }
 
             // 4. 属性标签胶囊行（强制单行水平滚动）
             Row(
@@ -731,6 +906,249 @@ fun QuickAddSheet(
                 ) { Text("确定") }
             },
             dismissButton = { TextButton(onClick = { showDateDialog = false }) { Text("取消") } },
+        )
+    }
+
+    // 同名流水明细预览与单笔勾选弹窗
+    if (showBatchPreviewDialog && sameNameMatch != null) {
+        val targetCatName = visibleCategories.find { it.id == selectedCategoryId }?.name ?: "目标分类"
+        val accountMap = remember(accounts) { accounts.associateBy { it.id } }
+        val categoryMap = remember(categories) { categories.associateBy { it.id } }
+        val txById = remember(allTransactions) { allTransactions.associateBy { it.id } }
+
+        val initialScope = remember(sameNameMatch, selectedBatchIds) {
+            val validAll = sameNameMatch.allMatchedIds.toHashSet()
+            val sameSet = sameNameMatch.sameSourceCategoryIds.toHashSet()
+            val currentInAll = selectedBatchIds.filter { it in validAll }
+            if (sameNameMatch.sameSourceCount > 0 &&
+                (currentInAll.isEmpty() || currentInAll.all { it in sameSet })
+            ) {
+                SameNameMatchScope.SAME_SOURCE_CATEGORY
+            } else {
+                SameNameMatchScope.ALL_SAME_NAME
+            }
+        }
+        var scope by remember(sameNameMatch) { mutableStateOf(initialScope) }
+        var draftSelected by remember(sameNameMatch, showBatchPreviewDialog) {
+            val validAll = sameNameMatch.allMatchedIds.toHashSet()
+            val initIds = if (applyCategoryToSameName) {
+                selectedBatchIds.filterTo(HashSet()) { it in validAll }
+            } else {
+                sameNameMatch.idsFor(initialScope).toHashSet()
+            }
+            mutableStateOf<Set<String>>(initIds)
+        }
+
+        val visibleCandidateTxs = remember(sameNameMatch, scope, txById) {
+            sameNameMatch.idsFor(scope)
+                .mapNotNull { txById[it] }
+                .sortedWith(compareByDescending<TransactionEntity> { it.date }.thenByDescending { it.occurredAt })
+        }
+        val visibleIds = remember(visibleCandidateTxs) { visibleCandidateTxs.mapTo(HashSet()) { it.id } }
+        val selectedInScopeCount = draftSelected.count { it in visibleIds }
+
+        AlertDialog(
+            onDismissRequest = { showBatchPreviewDialog = false },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("确认同步归类「${sameNameMatch.spec.displayName}」", style = typography.sectionTitle)
+                    Text(
+                        text = "目标分类：$targetCatName · 点击条目可单独取消勾选",
+                        style = typography.caption,
+                        color = colors.textSecondary,
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    // 作用域切换（方案 2：同原分类保护 vs 全部同名）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        val sameLabel = if (editingTransaction != null) {
+                            "仅同原分类 (${sameNameMatch.sameSourceCount})"
+                        } else {
+                            "仅“其他”分类 (${sameNameMatch.sameSourceCount})"
+                        }
+                        val sameSelected = scope == SameNameMatchScope.SAME_SOURCE_CATEGORY
+                        YuliangCapsule(
+                            text = sameLabel,
+                            containerColor = if (sameSelected) colors.statusSafeSoft else colors.surfaceVariant,
+                            contentColor = if (sameSelected) colors.statusSafe else colors.textSecondary,
+                            borderColor = if (sameSelected) colors.statusSafeBorder else colors.outlineSubtle,
+                            onClick = {
+                                scope = SameNameMatchScope.SAME_SOURCE_CATEGORY
+                                val allowed = sameNameMatch.sameSourceCategoryIds.toHashSet()
+                                draftSelected = draftSelected.filterTo(HashSet()) { it in allowed }
+                            },
+                        )
+
+                        val allSelected = scope == SameNameMatchScope.ALL_SAME_NAME
+                        YuliangCapsule(
+                            text = "全部同名 (${sameNameMatch.allCount})",
+                            containerColor = if (allSelected) colors.statusInfoSoft else colors.surfaceVariant,
+                            contentColor = if (allSelected) colors.statusInfo else colors.textSecondary,
+                            borderColor = if (allSelected) colors.statusInfoBorder else colors.outlineSubtle,
+                            onClick = { scope = SameNameMatchScope.ALL_SAME_NAME },
+                        )
+                    }
+
+                    // 全选 / 全不选 / 计数栏
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "已选 $selectedInScopeCount / ${visibleCandidateTxs.size} 笔",
+                            style = typography.numericCaption,
+                            color = colors.textSecondary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            Text(
+                                text = "全选",
+                                style = typography.label,
+                                color = colors.statusInfo,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(radius.xs))
+                                    .clickable { draftSelected = visibleIds.toHashSet() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                text = "全不选",
+                                style = typography.label,
+                                color = colors.textSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(radius.xs))
+                                    .clickable { draftSelected = emptySet() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+
+                    YuliangHairlineDivider()
+
+                    if (visibleCandidateTxs.isEmpty()) {
+                        Text(
+                            text = "当前作用域下暂无符合条件的同名流水，可切换为「全部同名」查看。",
+                            style = typography.caption,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(vertical = spacing.md),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(visibleCandidateTxs, key = { it.id }) { item ->
+                                val isChecked = item.id in draftSelected
+                                val oldCatName = categoryMap[item.categoryId]?.name ?: "未分类"
+                                val isDiffSourceCat = editingTransaction?.categoryId != null &&
+                                    item.categoryId != editingTransaction.categoryId
+                                val accName = accountMap[item.accountId]?.name ?: "未知账户"
+                                val detailText = listOfNotNull(
+                                    accName,
+                                    item.note.takeIf { it.isNotBlank() && it != sameNameMatch.spec.displayName },
+                                ).joinToString(" · ")
+                                val amountPrefix = if (item.type == TransactionType.INCOME) "+" else "-"
+
+                                Surface(
+                                    shape = RoundedCornerShape(radius.sm),
+                                    color = if (isChecked) colors.statusSafeSoft else colors.surfaceVariant,
+                                    border = BorderStroke(
+                                        spacing.hairline,
+                                        if (isChecked) colors.statusSafeBorder else colors.outlineSubtle,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            draftSelected = if (isChecked) {
+                                                draftSelected - item.id
+                                            } else {
+                                                draftSelected + item.id
+                                            }
+                                        },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = spacing.sm, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isChecked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                            contentDescription = null,
+                                            tint = if (isChecked) colors.statusSafe else colors.textMuted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = item.date,
+                                                    style = typography.numericCaption,
+                                                    color = colors.textSecondary,
+                                                )
+                                                Text(
+                                                    text = "$amountPrefix${Money.formatYuan(item.amountMinor, withSymbol = true)}",
+                                                    style = typography.amountSmall,
+                                                    color = if (item.type == TransactionType.INCOME) colors.income else colors.expense,
+                                                )
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                MicroTag(
+                                                    text = "原:$oldCatName",
+                                                    containerColor = if (isDiffSourceCat) colors.statusWarnSoft else colors.surface,
+                                                    contentColor = if (isDiffSourceCat) colors.statusWarn else colors.textSecondary,
+                                                )
+                                                Text(
+                                                    text = detailText,
+                                                    style = typography.caption,
+                                                    color = colors.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        userCustomizedBatch = true
+                        val finalSet = draftSelected.filterTo(HashSet()) { it in visibleIds }
+                        selectedBatchIds = finalSet
+                        applyCategoryToSameName = finalSet.isNotEmpty()
+                        showBatchPreviewDialog = false
+                    },
+                ) {
+                    Text("确认（$selectedInScopeCount 笔）")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchPreviewDialog = false }) { Text("取消") }
+            },
         )
     }
 

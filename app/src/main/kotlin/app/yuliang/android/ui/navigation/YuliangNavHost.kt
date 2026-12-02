@@ -665,6 +665,7 @@ fun YuliangRootApp(viewModel: YuliangViewModel) {
                 sources = state.incomeSources,
                 todayIso = state.todayIso,
                 editingTransaction = editingTx,
+                allTransactions = state.transactions,
                 onDismiss = {
                     showQuickAdd = false
                     editingTx = null

@@ -264,6 +264,21 @@ interface LedgerDao {
     @Query(
         """
         SELECT * FROM transactions
+        WHERE type = :type
+          AND id != :excludeId
+          AND refund_mark != 'REFUND_INCOME'
+          AND (category_id IS NULL OR category_id != :targetCategoryId)
+        """,
+    )
+    suspend fun getTransactionsForBatchRecategorize(
+        type: TransactionType,
+        excludeId: String,
+        targetCategoryId: String,
+    ): List<TransactionEntity>
+
+    @Query(
+        """
+        SELECT * FROM transactions
         WHERE type = 'EXPENSE'
           AND date >= :minDate
           AND date <= :maxDate
