@@ -1,6 +1,6 @@
 package app.yuliang.core.model
 
-enum class AccountType { CASH, BANK, WALLET, SAVINGS }
+enum class AccountType { CASH, BANK, WALLET, SAVINGS, FOREIGN_CARD }
 
 enum class CategoryKind { INCOME, EXPENSE }
 

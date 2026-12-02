@@ -99,6 +99,9 @@ interface LedgerDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getTransactionById(id: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE flow_id = :flowId AND flow_id != '' ORDER BY occurred_at ASC")
+    suspend fun getTransactionsByFlowId(flowId: String): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE occurrence_id = :occurrenceId LIMIT 1")
     suspend fun getTransactionByOccurrenceId(occurrenceId: String): TransactionEntity?
 

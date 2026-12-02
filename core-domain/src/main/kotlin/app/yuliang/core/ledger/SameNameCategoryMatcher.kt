@@ -53,6 +53,13 @@ object SameNameCategoryMatcher {
     const val SYSTEM_INCOME_REFUND_ID: String = "sys_income_refund"
     const val SYSTEM_EXPENSE_OTHER_ID: String = "sys_expense_other"
     const val SYSTEM_INCOME_OTHER_ID: String = "sys_income_other"
+    const val SYSTEM_EXPENSE_FX_LOSS_ID: String = "sys_expense_fx_loss"
+    const val SYSTEM_INCOME_FX_GAIN_ID: String = "sys_income_fx_gain"
+
+    private val PROTECTED_FX_CATEGORY_IDS: Set<String> = setOf(
+        SYSTEM_EXPENSE_FX_LOSS_ID,
+        SYSTEM_INCOME_FX_GAIN_ID,
+    )
 
     fun resolveSpec(
         type: TransactionType,
@@ -62,7 +69,10 @@ object SameNameCategoryMatcher {
         refundMark: RefundMark = RefundMark.NONE,
     ): SameNameMatchSpec? {
         if (type != TransactionType.EXPENSE && type != TransactionType.INCOME) return null
-        if (targetCategoryId.isNullOrBlank() || targetCategoryId == SYSTEM_INCOME_REFUND_ID) return null
+        if (targetCategoryId.isNullOrBlank() ||
+            targetCategoryId == SYSTEM_INCOME_REFUND_ID ||
+            targetCategoryId in PROTECTED_FX_CATEGORY_IDS
+        ) return null
         if (refundMark == RefundMark.REFUND_INCOME) return null
 
         val cleanCounterparty = counterparty.trim()
@@ -95,7 +105,7 @@ object SameNameCategoryMatcher {
             if (c.id == excludeTxId) continue
             if (c.type != targetType) continue
             if (c.refundMark == RefundMark.REFUND_INCOME) continue
-            if (c.categoryId == SYSTEM_INCOME_REFUND_ID) continue
+            if (c.categoryId == SYSTEM_INCOME_REFUND_ID || c.categoryId in PROTECTED_FX_CATEGORY_IDS) continue
             if (c.categoryId == targetCategoryId) continue
 
             val matchesName = when (spec.field) {

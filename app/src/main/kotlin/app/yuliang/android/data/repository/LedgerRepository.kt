@@ -55,6 +55,9 @@ class LedgerRepository(
         const val SYSTEM_EXPENSE_OTHER_ID = "sys_expense_other"
         const val SYSTEM_INCOME_OTHER_ID = "sys_income_other"
         const val SYSTEM_INCOME_REFUND_ID = "sys_income_refund"
+        const val SYSTEM_EXPENSE_FX_LOSS_ID = "sys_expense_fx_loss"
+        const val SYSTEM_INCOME_FX_GAIN_ID = "sys_income_fx_gain"
+        const val FX_TRANSFER_FLOW_PREFIX = "FX_XFER:"
     }
 
     fun observeSettings(): Flow<LedgerSettingsEntity?> = settingsDao.observeSettings()
@@ -79,7 +82,9 @@ class LedgerRepository(
         ).also { settingsDao.upsertLocalMeta(it) }
 
         ensureSystemCategory(SYSTEM_EXPENSE_OTHER_ID, "其他", CategoryKind.EXPENSE, 999, now)
+        ensureSystemCategory(SYSTEM_EXPENSE_FX_LOSS_ID, "汇兑损耗", CategoryKind.EXPENSE, 998, now, iconKey = "fx")
         ensureSystemCategory(SYSTEM_INCOME_OTHER_ID, "其他", CategoryKind.INCOME, 998, now)
+        ensureSystemCategory(SYSTEM_INCOME_FX_GAIN_ID, "汇兑收益", CategoryKind.INCOME, 997, now, iconKey = "fx")
         ensureSystemCategory(SYSTEM_INCOME_REFUND_ID, "退款", CategoryKind.INCOME, 999, now)
         meta
     }
@@ -90,6 +95,7 @@ class LedgerRepository(
         kind: CategoryKind,
         sortOrder: Int,
         now: Long,
+        iconKey: String = "",
     ) {
         if (ledgerDao.getCategoryById(id) == null) {
             ledgerDao.upsertCategory(
@@ -97,6 +103,7 @@ class LedgerRepository(
                     id = id,
                     name = name,
                     kind = kind,
+                    iconKey = iconKey,
                     sortOrder = sortOrder,
                     isSystem = true,
                     createdAt = now,
@@ -452,6 +459,8 @@ class LedgerRepository(
         val expectedRevision: Int? = null,
         val applyCategoryToSameName: Boolean = false,
         val sameNameBatchTxIds: List<String>? = null,
+        val transferReceivedMinor: Long? = null,
+        val fxLossBudgetExcluded: Boolean = true,
     )
 
     suspend fun saveTransaction(
@@ -465,6 +474,8 @@ class LedgerRepository(
             cmd.note.trim(), cmd.budgetExcluded, cmd.aaShares, cmd.allowNegative, cmd.expectedRevision,
             cmd.applyCategoryToSameName,
             cmd.sameNameBatchTxIds?.sorted()?.joinToString(","),
+            cmd.transferReceivedMinor,
+            cmd.fxLossBudgetExcluded,
         ).joinToString("|")
 
         return executeCommand(operationId, expectedEpoch, "saveTransaction", payloadKey) {
@@ -504,6 +515,7 @@ class LedgerRepository(
 
             var budgetExcluded = false
             var aaShares = 0
+            var toAccForFx: AccountEntity? = null
             when (cmd.type) {
                 TransactionType.TRANSFER -> {
                     val toId = cmd.toAccountId ?: throw IllegalArgumentException("转账须指定转入账户")
@@ -514,6 +526,8 @@ class LedgerRepository(
                     require(cmd.categoryId == null && cmd.sourceId == null && cmd.direction == null && cmd.reason == null) {
                         "转账不能包含分类、来源或校正字段"
                     }
+                    cmd.transferReceivedMinor?.let { Money.requirePositiveMinor(it) }
+                    toAccForFx = toAcc
                 }
                 TransactionType.ADJUSTMENT -> {
                     requireNotNull(cmd.direction) { "余额校正须指定方向" }
@@ -550,18 +564,51 @@ class LedgerRepository(
                 }
             }
 
-            // 负余额检测（增量对比改动前后）
-            val affectedIds = listOfNotNull(cmd.accountId, cmd.toAccountId, old?.accountId, old?.toAccountId).distinct()
+            val existingFxCompanions = if (old != null && old.flowId.startsWith(FX_TRANSFER_FLOW_PREFIX)) {
+                ledgerDao.getTransactionsByFlowId(old.flowId).filter { it.id != old.id }
+            } else {
+                emptyList()
+            }
+            val existingCompanion = existingFxCompanions.firstOrNull()
+
+            // 负余额检测（增量对比改动前后，包含伴生汇兑流水可能涉及的账户）
+            val affectedIds = listOfNotNull(
+                cmd.accountId,
+                cmd.toAccountId,
+                old?.accountId,
+                old?.toAccountId,
+                existingCompanion?.accountId,
+            ).distinct()
             val beforeBalances = affectedIds.associateWith { id -> ledgerDao.computeAccountBalance(id) ?: 0L }
 
             val now = clock.millis()
+            val occurredAt = cmd.occurredAt ?: old?.occurredAt ?: now
+            val fxDeltaMinor = if (cmd.type == TransactionType.TRANSFER) {
+                val receivedMinor = cmd.transferReceivedMinor ?: cmd.amountMinor
+                cmd.amountMinor - receivedMinor
+            } else {
+                0L
+            }
+            val hasFxDelta = cmd.type == TransactionType.TRANSFER && fxDeltaMinor != 0L
+            val effectiveTransferAmountMinor = if (hasFxDelta) {
+                minOf(cmd.amountMinor, cmd.transferReceivedMinor ?: cmd.amountMinor)
+            } else {
+                cmd.amountMinor
+            }
+            val effectiveFlowId = when {
+                hasFxDelta -> old?.flowId?.takeIf { it.startsWith(FX_TRANSFER_FLOW_PREFIX) }
+                    ?: "$FX_TRANSFER_FLOW_PREFIX${UUID.randomUUID()}"
+                old != null && old.flowId.startsWith(FX_TRANSFER_FLOW_PREFIX) -> ""
+                else -> old?.flowId ?: ""
+            }
+
             val entity = TransactionEntity(
                 id = cmd.id,
                 operationId = old?.operationId ?: operationId,
                 type = cmd.type,
                 date = date,
-                occurredAt = cmd.occurredAt ?: old?.occurredAt ?: now,
-                amountMinor = cmd.amountMinor,
+                occurredAt = occurredAt,
+                amountMinor = effectiveTransferAmountMinor,
                 accountId = cmd.accountId,
                 toAccountId = cmd.toAccountId,
                 categoryId = cmd.categoryId,
@@ -580,12 +627,69 @@ class LedgerRepository(
                 txSource = old?.txSource ?: TxSource.MANUAL,
                 externalId = old?.externalId,
                 paymentInstrument = old?.paymentInstrument ?: "",
-                flowId = old?.flowId ?: "",
+                flowId = effectiveFlowId,
                 revision = if (old == null) 0 else old.revision + 1,
                 createdAt = old?.createdAt ?: now,
                 updatedAt = now,
             )
             ledgerDao.upsertTransaction(entity)
+
+            if (hasFxDelta && toAccForFx != null) {
+                val sentMinor = cmd.amountMinor
+                val receivedMinor = cmd.transferReceivedMinor ?: sentMinor
+                val isLoss = fxDeltaMinor > 0L
+                val companionCategoryId = if (isLoss) SYSTEM_EXPENSE_FX_LOSS_ID else SYSTEM_INCOME_FX_GAIN_ID
+                if (isLoss) {
+                    ensureSystemCategory(SYSTEM_EXPENSE_FX_LOSS_ID, "汇兑损耗", CategoryKind.EXPENSE, 998, now, iconKey = "fx")
+                } else {
+                    ensureSystemCategory(SYSTEM_INCOME_FX_GAIN_ID, "汇兑收益", CategoryKind.INCOME, 997, now, iconKey = "fx")
+                }
+                val fxLabel = if (isLoss) "汇兑损耗" else "汇兑收益"
+                val fxNote = buildString {
+                    append(fxLabel)
+                    append("（转出 ")
+                    append(Money.formatYuan(sentMinor, withSymbol = true))
+                    append(" → 实收 ")
+                    append(Money.formatYuan(receivedMinor, withSymbol = true))
+                    append("）")
+                    if (cleanNote.isNotEmpty()) {
+                        append(" · ")
+                        append(cleanNote)
+                    }
+                }.take(1000)
+
+                val companionEntity = TransactionEntity(
+                    id = existingCompanion?.id ?: UUID.randomUUID().toString(),
+                    operationId = existingCompanion?.operationId ?: UUID.randomUUID().toString(),
+                    type = if (isLoss) TransactionType.EXPENSE else TransactionType.INCOME,
+                    date = date,
+                    occurredAt = occurredAt,
+                    amountMinor = kotlin.math.abs(fxDeltaMinor),
+                    accountId = if (isLoss) account.id else toAccForFx.id,
+                    toAccountId = null,
+                    categoryId = companionCategoryId,
+                    sourceId = null,
+                    direction = null,
+                    reason = null,
+                    counterparty = "${account.name} → ${toAccForFx.name}".take(120),
+                    note = fxNote,
+                    budgetExcluded = if (isLoss) cmd.fxLossBudgetExcluded else false,
+                    aaShares = 0,
+                    txSource = TxSource.MANUAL,
+                    flowId = effectiveFlowId,
+                    revision = if (existingCompanion == null) 0 else existingCompanion.revision + 1,
+                    createdAt = existingCompanion?.createdAt ?: now,
+                    updatedAt = now,
+                )
+                ledgerDao.upsertTransaction(companionEntity)
+                for (extra in existingFxCompanions.drop(1)) {
+                    ledgerDao.deleteTransactionById(extra.id)
+                }
+            } else if (existingFxCompanions.isNotEmpty()) {
+                for (extra in existingFxCompanions) {
+                    ledgerDao.deleteTransactionById(extra.id)
+                }
+            }
 
             if (old != null) {
                 val oldSpents = PlanningTransactionHelper.undoSpendInTx(planningDao, old.id, now)
@@ -619,6 +723,8 @@ class LedgerRepository(
             val canLearnMerchantRule = (entity.type == TransactionType.EXPENSE || entity.type == TransactionType.INCOME) &&
                 entity.categoryId != null &&
                 entity.categoryId != SYSTEM_INCOME_REFUND_ID &&
+                entity.categoryId != SYSTEM_EXPENSE_FX_LOSS_ID &&
+                entity.categoryId != SYSTEM_INCOME_FX_GAIN_ID &&
                 entity.refundMark != RefundMark.REFUND_INCOME &&
                 entity.counterparty.isNotBlank()
             if (canLearnMerchantRule) {
@@ -828,25 +934,46 @@ class LedgerRepository(
                 throw IllegalStateException("确认后账本已变化，请重新查看删除影响")
             }
 
+            // 联动查找同 FX_XFER flowId 的伴生流水（如主转账删除时一并清理汇兑损耗/收益）
+            val fxCompanions = if (old.type == TransactionType.TRANSFER && old.flowId.startsWith(FX_TRANSFER_FLOW_PREFIX)) {
+                ledgerDao.getTransactionsByFlowId(old.flowId).filter { it.id != old.id }
+            } else {
+                emptyList()
+            }
+            for (comp in fxCompanions) {
+                val compAcc = ledgerDao.getAccountById(comp.accountId)
+                if (compAcc?.archivedAt != null) throw IllegalStateException("关联汇兑流水账户已归档，请先取消归档再删除")
+            }
+
             // 预判删除后的负余额风险（仅读取涉及账户）
-            val affectedIds = listOfNotNull(old.accountId, old.toAccountId).distinct()
+            val allTargets = listOf(old) + fxCompanions
+            val affectedIds = allTargets.flatMap { listOfNotNull(it.accountId, it.toAccountId) }.distinct()
             val beforeBalances = affectedIds.associateWith { id -> ledgerDao.computeAccountBalance(id) ?: 0L }
 
             val settings = requireSettings()
             val todayIso = LedgerDate.todayIso(settings.timeZone, clock)
             val now = clock.millis()
             // 先统一处理计划撤销（M2-P1-01 / M2-P2-03）并解除 reservation_entries.transaction_id 外键引用
-            PlanningTransactionHelper.undoSettlementInTx(
-                ledgerDao = ledgerDao,
-                planningDao = planningDao,
-                tx = old,
-                operationId = operationId,
-                todayIso = todayIso,
-                now = now,
-            )
+            for (target in allTargets) {
+                PlanningTransactionHelper.undoSettlementInTx(
+                    ledgerDao = ledgerDao,
+                    planningDao = planningDao,
+                    tx = target,
+                    operationId = operationId,
+                    todayIso = todayIso,
+                    now = now,
+                )
+            }
 
+            val deletedIds = ArrayList<String>(allTargets.size)
             val deletedCount = ledgerDao.deleteTransactionById(txId)
             if (deletedCount != 1) throw IllegalStateException("删除流水失败")
+            deletedIds += txId
+            for (comp in fxCompanions) {
+                if (ledgerDao.deleteTransactionById(comp.id) == 1) {
+                    deletedIds += comp.id
+                }
+            }
 
             if (!allowNegative) {
                 for (id in affectedIds) {
@@ -857,14 +984,20 @@ class LedgerRepository(
                     }
                 }
             }
-            listOf(txId)
+            deletedIds
         }
     }
 
     /** 预览删除一笔流水对相关账户的余额影响（只读） */
     suspend fun previewDeletionImpact(txId: String) = db.withTransaction {
         val old = ledgerDao.getTransactionById(txId) ?: throw IllegalArgumentException("流水不存在")
-        val relatedAccounts = listOfNotNull(old.accountId, old.toAccountId).distinct().map { id ->
+        val fxCompanions = if (old.type == TransactionType.TRANSFER && old.flowId.startsWith(FX_TRANSFER_FLOW_PREFIX)) {
+            ledgerDao.getTransactionsByFlowId(old.flowId).filter { it.id != old.id }
+        } else {
+            emptyList()
+        }
+        val allTargets = listOf(old) + fxCompanions
+        val relatedAccounts = allTargets.flatMap { listOfNotNull(it.accountId, it.toAccountId) }.distinct().map { id ->
             val a = ledgerDao.getAccountById(id) ?: throw IllegalArgumentException("账户不存在")
             val currentBalance = ledgerDao.computeAccountBalance(id) ?: a.openingBalanceMinor
             AccountSnapshot(
@@ -876,24 +1009,26 @@ class LedgerRepository(
                 archivedAt = a.archivedAt,
             )
         }
-        // 构造一个反向的空账本切片：把 currentBalance 当作全量，通过移除该笔前后差额还原 before/after
-        val txSnap = TransactionSnapshot(
-            id = old.id,
-            type = old.type,
-            date = old.date,
-            amountMinor = old.amountMinor,
-            accountId = old.accountId,
-            toAccountId = old.toAccountId,
-            direction = old.direction,
-        )
+        // 构造一个反向的空账本切片：把 currentBalance 当作全量，通过移除该组流水前后差额还原 before/after
+        val txSnaps = allTargets.map { target ->
+            TransactionSnapshot(
+                id = target.id,
+                type = target.type,
+                date = target.date,
+                amountMinor = target.amountMinor,
+                accountId = target.accountId,
+                toAccountId = target.toAccountId,
+                direction = target.direction,
+            )
+        }
         val afterMap = BalanceCalculator.computeAccountBalances(
             relatedAccounts,
             emptyList(),
         )
-        // 计算移除这笔流水对账户的逆向增量
+        // 计算移除流水对账户的逆向增量
         val delta = BalanceCalculator.computeAccountBalances(
             relatedAccounts.map { it.copy(openingBalanceMinor = 0L) },
-            listOf(txSnap),
+            txSnaps,
         )
         relatedAccounts.map { a ->
             val before = afterMap.getValue(a.id)

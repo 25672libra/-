@@ -475,29 +475,27 @@ private fun AccountEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     listOf(
                         AccountType.BANK to "银行卡",
                         AccountType.WALLET to "钱包",
                         AccountType.CASH to "现金",
                         AccountType.SAVINGS to "储蓄",
+                        AccountType.FOREIGN_CARD to "境外卡",
                     ).forEach { (t, label) ->
                         val selected = type == t
-                        Surface(
-                            shape = RoundedCornerShape(radius.xs),
-                            color = if (selected) colors.statusSafeSoft else colors.surfaceVariant,
-                            border = BorderStroke(1.dp, if (selected) colors.statusSafeBorder else colors.outlineSubtle),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { type = t },
-                        ) {
-                            Text(
-                                text = label,
-                                style = typography.micro,
-                                color = if (selected) colors.statusSafe else colors.textSecondary,
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                            )
-                        }
+                        YuliangCapsule(
+                            text = label,
+                            containerColor = if (selected) colors.statusSafeSoft else colors.surfaceVariant,
+                            contentColor = if (selected) colors.statusSafe else colors.textSecondary,
+                            borderColor = if (selected) colors.statusSafeBorder else colors.outlineSubtle,
+                            onClick = { type = t },
+                        )
                     }
                 }
                 OutlinedTextField(
@@ -644,4 +642,5 @@ private fun accountTypeLabel(type: AccountType): String = when (type) {
     AccountType.BANK -> "银行卡"
     AccountType.WALLET -> "钱包"
     AccountType.SAVINGS -> "储蓄"
+    AccountType.FOREIGN_CARD -> "境外卡"
 }

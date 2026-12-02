@@ -3,6 +3,7 @@ package app.yuliang.android.ui.onboarding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -178,12 +179,18 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(spacing.xs))
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
                 listOf(
                     AccountType.BANK to "银行卡",
                     AccountType.WALLET to "钱包",
                     AccountType.CASH to "现金",
                     AccountType.SAVINGS to "储蓄",
+                    AccountType.FOREIGN_CARD to "境外卡",
                 ).forEach { (type, label) ->
                     val selected = accountType == type
                     Surface(
@@ -193,16 +200,15 @@ fun OnboardingScreen(
                             spacing.hairline,
                             if (selected) colors.statusSafeBorder else colors.outlineSubtle,
                         ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { accountType = type },
+                        modifier = Modifier.clickable { accountType = type },
                     ) {
                         Text(
                             text = label,
                             style = typography.numericCaption,
                             color = if (selected) colors.statusSafe else colors.textSecondary,
                             maxLines = 1,
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                            softWrap = false,
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
                         )
                     }
                 }
@@ -216,7 +222,7 @@ fun OnboardingScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (accountType == AccountType.BANK) {
+            if (accountType == AccountType.BANK || accountType == AccountType.FOREIGN_CARD) {
                 Spacer(Modifier.height(spacing.xs))
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     OutlinedTextField(

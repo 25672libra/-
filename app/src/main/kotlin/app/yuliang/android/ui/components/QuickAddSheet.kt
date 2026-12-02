@@ -72,10 +72,12 @@ import app.yuliang.core.calendar.LedgerDate
 import app.yuliang.core.ledger.SameNameCandidate
 import app.yuliang.core.ledger.SameNameCategoryMatcher
 import app.yuliang.core.ledger.SameNameMatchScope
+import app.yuliang.core.model.AccountType
 import app.yuliang.core.model.CategoryKind
 import app.yuliang.core.model.RefundMark
 import app.yuliang.core.model.TransactionType
 import app.yuliang.core.money.Money
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -114,6 +116,15 @@ fun QuickAddSheet(
         }
     }
 
+    val linkedFxCompanion = remember(editingTransaction, allTransactions) {
+        val tx = editingTransaction ?: return@remember null
+        if (tx.type == TransactionType.TRANSFER && tx.flowId.startsWith(LedgerRepository.FX_TRANSFER_FLOW_PREFIX)) {
+            allTransactions.firstOrNull { it.flowId == tx.flowId && it.id != tx.id }
+        } else {
+            null
+        }
+    }
+
     var txType by remember(editingTransaction) {
         mutableStateOf(
             when (editingTransaction?.type) {
@@ -123,9 +134,37 @@ fun QuickAddSheet(
             },
         )
     }
-    var amountText by remember(editingTransaction) {
+    var amountText by remember(editingTransaction, linkedFxCompanion) {
+        val initialMinor = when {
+            editingTransaction == null -> null
+            editingTransaction.type == TransactionType.TRANSFER && linkedFxCompanion?.type == TransactionType.EXPENSE ->
+                editingTransaction.amountMinor + linkedFxCompanion.amountMinor
+            else -> editingTransaction.amountMinor
+        }
         mutableStateOf(
-            if (editingTransaction != null) Money.formatYuan(editingTransaction.amountMinor) else "",
+            if (initialMinor != null) Money.formatYuan(initialMinor) else "",
+        )
+    }
+    var receivedAmountText by remember(editingTransaction, linkedFxCompanion) {
+        val initialReceivedMinor = when {
+            editingTransaction == null || editingTransaction.type != TransactionType.TRANSFER -> null
+            linkedFxCompanion?.type == TransactionType.INCOME ->
+                editingTransaction.amountMinor + linkedFxCompanion.amountMinor
+            else -> editingTransaction.amountMinor
+        }
+        mutableStateOf(
+            if (initialReceivedMinor != null) Money.formatYuan(initialReceivedMinor) else "",
+        )
+    }
+    var receivedTouched by remember(editingTransaction, linkedFxCompanion) {
+        mutableStateOf(linkedFxCompanion != null)
+    }
+    var activeTransferField by remember(editingTransaction) {
+        mutableStateOf("sent")
+    }
+    var fxLossBudgetExcluded by remember(editingTransaction, linkedFxCompanion) {
+        mutableStateOf(
+            if (linkedFxCompanion?.type == TransactionType.EXPENSE) linkedFxCompanion.budgetExcluded else true,
         )
     }
     var selectedAccountId by remember(editingTransaction, activeAccounts) {
@@ -257,6 +296,11 @@ fun QuickAddSheet(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val fromAccountObj = activeAccounts.find { it.id == selectedAccountId }
+    val toAccountObj = activeAccounts.find { it.id == selectedToAccountId }
+    val isForeignTransfer = txType == TransactionType.TRANSFER &&
+        (fromAccountObj?.type == AccountType.FOREIGN_CARD || toAccountObj?.type == AccountType.FOREIGN_CARD)
+
     fun submit(allowNegative: Boolean) {
         if (isSaving) return
         val parsedMinor = try {
@@ -276,6 +320,21 @@ fun QuickAddSheet(
         if (txType == TransactionType.TRANSFER && selectedToAccountId == selectedAccountId) {
             errorText = "转出与转入账户不能相同"
             return
+        }
+        val parsedReceivedMinor: Long? = if (isForeignTransfer && receivedTouched && receivedAmountText.isNotBlank()) {
+            val rec = try {
+                Money.parseStrict(receivedAmountText)
+            } catch (_: Exception) {
+                errorText = "实际到账金额格式无效"
+                return
+            }
+            if (rec <= 0L) {
+                errorText = "实际到账金额须大于 ¥0.00"
+                return
+            }
+            rec
+        } else {
+            null
         }
         if (txType != TransactionType.TRANSFER && selectedCategoryId.isEmpty()) {
             errorText = "请选择分类"
@@ -307,6 +366,8 @@ fun QuickAddSheet(
             expectedRevision = editingTransaction?.revision,
             applyCategoryToSameName = effectiveBatchIds.isNotEmpty(),
             sameNameBatchTxIds = effectiveBatchIds.takeIf { it.isNotEmpty() },
+            transferReceivedMinor = parsedReceivedMinor,
+            fxLossBudgetExcluded = fxLossBudgetExcluded,
         )
         onSave(
             cmd,
@@ -377,7 +438,12 @@ fun QuickAddSheet(
             Spacer(Modifier.height(spacing.md))
 
             // 2. 大号等宽金额区 + 右侧单行账户胶囊
-            val displayAmount = amountText.ifEmpty { "0.00" }
+            val heroActiveAmount = if (isForeignTransfer && activeTransferField == "received") {
+                if (receivedTouched) receivedAmountText else amountText
+            } else {
+                amountText
+            }
+            val displayAmount = heroActiveAmount.ifEmpty { "0.00" }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -417,8 +483,8 @@ fun QuickAddSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val fromName = activeAccounts.find { it.id == selectedAccountId }?.name ?: "转出"
-                        val toName = activeAccounts.find { it.id == selectedToAccountId }?.name ?: "转入"
+                        val fromName = fromAccountObj?.name ?: "转出"
+                        val toName = toAccountObj?.name ?: "转入"
                         YuliangCapsule(
                             text = fromName,
                             onClick = { pickAccountTarget = "from" },
@@ -435,7 +501,7 @@ fun QuickAddSheet(
                         )
                     }
                 } else {
-                    val accName = activeAccounts.find { it.id == selectedAccountId }?.name ?: "选账户"
+                    val accName = fromAccountObj?.name ?: "选账户"
                     YuliangCapsule(
                         text = accName,
                         leadingDotColor = colors.statusSafe,
@@ -449,20 +515,153 @@ fun QuickAddSheet(
             YuliangHairlineDivider()
             Spacer(Modifier.height(spacing.sm))
 
-            // 3. 分类网格（或转账提示卡）
+            // 3. 分类网格（或转账 / 境外卡双金额损耗卡）
+            val sentMinorPreview = runCatching { Money.parseStrict(amountText.ifEmpty { "0" }) }.getOrNull()
+            val effectiveReceivedText = if (receivedTouched) receivedAmountText else amountText
+            val receivedMinorPreview = runCatching { Money.parseStrict(effectiveReceivedText.ifEmpty { "0" }) }.getOrNull()
+            val fxDeltaMinorPreview = if (
+                isForeignTransfer &&
+                sentMinorPreview != null && sentMinorPreview > 0L &&
+                receivedMinorPreview != null && receivedMinorPreview > 0L
+            ) {
+                sentMinorPreview - receivedMinorPreview
+            } else {
+                0L
+            }
+
             if (txType == TransactionType.TRANSFER) {
-                Surface(
-                    shape = RoundedCornerShape(radius.innerCard),
-                    color = colors.surfaceVariant,
-                    border = BorderStroke(spacing.hairline, colors.outlineSubtle),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "账户间转账不计入收支与预算，两账户余额等额一减一增。",
-                        style = typography.bodySecondary,
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(spacing.md),
-                    )
+                if (isForeignTransfer) {
+                    Surface(
+                        shape = RoundedCornerShape(radius.innerCard),
+                        color = colors.surfaceVariant,
+                        border = BorderStroke(spacing.hairline, colors.outlineSubtle),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                val sentSelected = activeTransferField == "sent"
+                                Surface(
+                                    shape = RoundedCornerShape(radius.sm),
+                                    color = if (sentSelected) colors.surface else colors.surfaceVariant,
+                                    border = BorderStroke(
+                                        if (sentSelected) 1.5.dp else spacing.hairline,
+                                        if (sentSelected) colors.statusSafe else colors.outlineSubtle,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(radius.sm))
+                                        .clickable { activeTransferField = "sent" },
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = spacing.sm, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "转出金额（${fromAccountObj?.name ?: "转出"}）",
+                                            style = typography.micro,
+                                            color = if (sentSelected) colors.statusSafe else colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "¥${amountText.ifEmpty { "0.00" }}",
+                                            style = typography.amountSmall,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                val recSelected = activeTransferField == "received"
+                                Surface(
+                                    shape = RoundedCornerShape(radius.sm),
+                                    color = if (recSelected) colors.surface else colors.surfaceVariant,
+                                    border = BorderStroke(
+                                        if (recSelected) 1.5.dp else spacing.hairline,
+                                        if (recSelected) colors.statusInfo else colors.outlineSubtle,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(radius.sm))
+                                        .clickable {
+                                            if (!receivedTouched && receivedAmountText.isEmpty() && amountText.isNotEmpty()) {
+                                                receivedAmountText = amountText
+                                            }
+                                            activeTransferField = "received"
+                                        },
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = spacing.sm, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "实际到账（${toAccountObj?.name ?: "转入"}）",
+                                            style = typography.micro,
+                                            color = if (recSelected) colors.statusInfo else colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = if (receivedTouched) {
+                                                "¥${receivedAmountText.ifEmpty { "0.00" }}"
+                                            } else if (amountText.isNotEmpty()) {
+                                                "¥$amountText（点此修改）"
+                                            } else {
+                                                "默认同转出"
+                                            },
+                                            style = typography.amountSmall,
+                                            color = if (receivedTouched) colors.textPrimary else colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+
+                            val fxSummaryText = when {
+                                fxDeltaMinorPreview > 0L -> {
+                                    val ratePct = (fxDeltaMinorPreview.toDouble() / sentMinorPreview!!.toDouble()) * 100.0
+                                    "汇兑损耗 ${Money.formatYuan(fxDeltaMinorPreview, withSymbol = true)}（${String.format(Locale.US, "%.2f", ratePct)}%）· 计入分析"
+                                }
+                                fxDeltaMinorPreview < 0L -> {
+                                    val gain = -fxDeltaMinorPreview
+                                    val ratePct = (gain.toDouble() / sentMinorPreview!!.toDouble()) * 100.0
+                                    "汇兑收益 +${Money.formatYuan(gain, withSymbol = true)}（+${String.format(Locale.US, "%.2f", ratePct)}%）· 计入分析"
+                                }
+                                else -> "点选上方框输入转出与实际到账，差额将自动计入汇兑统计分析。"
+                            }
+                            val fxSummaryColor = when {
+                                fxDeltaMinorPreview > 0L -> colors.statusWarn
+                                fxDeltaMinorPreview < 0L -> colors.statusSafe
+                                else -> colors.textSecondary
+                            }
+                            Text(
+                                text = fxSummaryText,
+                                style = typography.caption,
+                                color = fxSummaryColor,
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(radius.innerCard),
+                        color = colors.surfaceVariant,
+                        border = BorderStroke(spacing.hairline, colors.outlineSubtle),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "账户间转账不计入收支与预算，两账户余额等额一减一增。",
+                            style = typography.bodySecondary,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(spacing.md),
+                        )
+                    }
                 }
             } else {
                 Column(
@@ -628,6 +827,17 @@ fun QuickAddSheet(
                     )
                 }
 
+                if (txType == TransactionType.TRANSFER && isForeignTransfer && fxDeltaMinorPreview > 0L) {
+                    YuliangCapsule(
+                        text = "损耗不计入预算",
+                        leadingIcon = Icons.Rounded.Block,
+                        containerColor = if (fxLossBudgetExcluded) colors.statusWarnSoft else colors.surfaceVariant,
+                        contentColor = if (fxLossBudgetExcluded) colors.statusWarn else colors.textSecondary,
+                        borderColor = if (fxLossBudgetExcluded) colors.statusWarnBorder else colors.outlineSubtle,
+                        onClick = { fxLossBudgetExcluded = !fxLossBudgetExcluded },
+                    )
+                }
+
                 if (txType == TransactionType.INCOME) {
                     val sourceName = sources.find { it.id == selectedSourceId }?.name ?: "收入来源"
                     YuliangCapsule(
@@ -657,29 +867,57 @@ fun QuickAddSheet(
                 val minor = Money.parseStrict(amountText.ifEmpty { "0" })
                 Money.formatYuan(minor, withSymbol = true)
             }.getOrElse { "¥0.00" }
+            val editingReceived = isForeignTransfer && activeTransferField == "received"
 
             CustomAmountKeypad(
                 dateLabel = formatShortDateLabel(selectedDate, todayIso),
                 saveAmountLabel = formattedSaveLabel,
                 isSaving = isSaving,
                 onDigit = { digit ->
-                    amountText = appendAmountDigit(amountText, digit)
+                    if (editingReceived) {
+                        val base = if (receivedTouched) receivedAmountText else ""
+                        receivedAmountText = appendAmountDigit(base, digit)
+                        receivedTouched = true
+                    } else {
+                        amountText = appendAmountDigit(amountText, digit)
+                    }
                     errorText = null
                 },
                 onDecimal = {
-                    if (!amountText.contains('.')) {
-                        amountText = if (amountText.isEmpty()) "0." else "$amountText."
+                    if (editingReceived) {
+                        val base = if (receivedTouched) receivedAmountText else ""
+                        if (!base.contains('.')) {
+                            receivedAmountText = if (base.isEmpty()) "0." else "$base."
+                        }
+                        receivedTouched = true
+                    } else {
+                        if (!amountText.contains('.')) {
+                            amountText = if (amountText.isEmpty()) "0." else "$amountText."
+                        }
                     }
                     errorText = null
                 },
                 onBackspace = {
-                    if (amountText.isNotEmpty()) {
-                        amountText = amountText.dropLast(1)
+                    if (editingReceived) {
+                        val base = if (receivedTouched) receivedAmountText else amountText
+                        if (base.isNotEmpty()) {
+                            receivedAmountText = base.dropLast(1)
+                        }
+                        receivedTouched = true
+                    } else {
+                        if (amountText.isNotEmpty()) {
+                            amountText = amountText.dropLast(1)
+                        }
                     }
                     errorText = null
                 },
                 onClear = {
-                    amountText = ""
+                    if (editingReceived) {
+                        receivedAmountText = ""
+                        receivedTouched = true
+                    } else {
+                        amountText = ""
+                    }
                     errorText = null
                 },
                 onDateClick = { showDateDialog = true },

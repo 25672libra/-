@@ -894,6 +894,7 @@ object AiAnalysisExportEngine {
         AccountType.BANK -> "银行卡"
         AccountType.WALLET -> "电子钱包"
         AccountType.SAVINGS -> "储蓄账户"
+        AccountType.FOREIGN_CARD -> "境外卡"
     }
 
     private fun paceLevelLabel(level: BudgetPaceEngine.PaceLevel): String = when (level) {

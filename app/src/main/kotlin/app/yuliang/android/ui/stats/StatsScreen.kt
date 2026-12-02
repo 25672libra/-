@@ -461,6 +461,7 @@ fun StatsScreen(
                                         AccountType.BANK -> "银行卡"
                                         AccountType.WALLET -> "电子钱包"
                                         AccountType.SAVINGS -> "储蓄"
+                                        AccountType.FOREIGN_CARD -> "境外卡"
                                     },
                                     containerColor = colors.surfaceVariant,
                                     contentColor = colors.textSecondary,

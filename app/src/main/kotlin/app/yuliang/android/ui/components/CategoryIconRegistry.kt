@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Home
@@ -51,6 +52,7 @@ object CategoryIconRegistry {
         CategoryIconOption("savings", "生活费", Icons.Rounded.Savings),
         CategoryIconOption("work", "兼职", Icons.Rounded.Work),
         CategoryIconOption("refund", "退款", Icons.Rounded.Replay),
+        CategoryIconOption("fx", "汇兑", Icons.Rounded.CurrencyExchange),
         CategoryIconOption("other", "其他", Icons.Rounded.MoreHoriz),
     )
 
@@ -78,6 +80,7 @@ object CategoryIconRegistry {
             name.contains("生活") || name.contains("理财") || name.contains("储") -> Icons.Rounded.Savings
             name.contains("兼职") || name.contains("副业") -> Icons.Rounded.Work
             name.contains("退") -> Icons.Rounded.Replay
+            name.contains("汇兑") || name.contains("汇率") || name.contains("换汇") -> Icons.Rounded.CurrencyExchange
             else -> Icons.Rounded.MoreHoriz
         }
     }

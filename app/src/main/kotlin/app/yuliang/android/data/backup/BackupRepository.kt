@@ -341,6 +341,24 @@ class BackupRepository(
                     ),
                 )
             }
+            if (LedgerRepository.SYSTEM_EXPENSE_FX_LOSS_ID !in catIds) {
+                categoryEntities.add(
+                    CategoryEntity(
+                        id = LedgerRepository.SYSTEM_EXPENSE_FX_LOSS_ID, name = "汇兑损耗",
+                        kind = CategoryKind.EXPENSE, iconKey = "fx", sortOrder = 998, isSystem = true,
+                        createdAt = now, updatedAt = now,
+                    ),
+                )
+            }
+            if (LedgerRepository.SYSTEM_INCOME_FX_GAIN_ID !in catIds) {
+                categoryEntities.add(
+                    CategoryEntity(
+                        id = LedgerRepository.SYSTEM_INCOME_FX_GAIN_ID, name = "汇兑收益",
+                        kind = CategoryKind.INCOME, iconKey = "fx", sortOrder = 997, isSystem = true,
+                        createdAt = now, updatedAt = now,
+                    ),
+                )
+            }
             ledgerDao.insertCategories(categoryEntities)
 
             ledgerDao.insertIncomeSources(

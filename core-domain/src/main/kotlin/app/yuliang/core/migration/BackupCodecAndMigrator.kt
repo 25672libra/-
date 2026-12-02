@@ -683,6 +683,7 @@ object BackupCodecAndMigrator {
         "bank" -> AccountType.BANK
         "wallet" -> AccountType.WALLET
         "savings" -> AccountType.SAVINGS
+        "foreign_card" -> AccountType.FOREIGN_CARD
         else -> throw IllegalArgumentException("未知账户类型: $raw")
     }
 

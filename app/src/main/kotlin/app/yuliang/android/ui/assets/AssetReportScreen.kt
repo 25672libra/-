@@ -1576,4 +1576,5 @@ private fun accountTypeName(type: AccountType): String = when (type) {
     AccountType.BANK -> "银行卡"
     AccountType.WALLET -> "电子钱包"
     AccountType.SAVINGS -> "储蓄/投资"
+    AccountType.FOREIGN_CARD -> "境外卡"
 }
