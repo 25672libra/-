@@ -47,6 +47,11 @@ import app.yuliang.core.budget.BudgetPaceEngine
 import app.yuliang.core.budget.BudgetShare
 import app.yuliang.core.calendar.AccountingPeriod
 import app.yuliang.core.calendar.LedgerDate
+import app.yuliang.core.export.AiAnalysisBundle
+import app.yuliang.core.export.AiAnalysisExportEngine
+import app.yuliang.core.export.AiAnalysisExportInput
+import app.yuliang.core.export.AiAnalysisExportOptions
+import app.yuliang.core.export.AiExportTransactionMeta
 import app.yuliang.core.forecast.BudgetImpact
 import app.yuliang.core.forecast.ForecastEngine
 import app.yuliang.core.forecast.ForecastOptions
@@ -88,6 +93,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
@@ -667,6 +673,30 @@ class YuliangViewModel(
             ReservationEntrySnapshot(e.id, e.operationId, e.reservationId, e.date, e.deltaMinor, e.reason, e.transactionId)
         },
     )
+
+    suspend fun generateAiAnalysisBundle(options: AiAnalysisExportOptions): AiAnalysisBundle =
+        withContext(Dispatchers.Default) {
+            val q = snapshotFlow.first()
+            val settings = q.core.settings ?: LedgerSettingsEntity()
+            val txMeta = q.ref.transactions.associate { tx ->
+                tx.id to AiExportTransactionMeta(
+                    id = tx.id,
+                    counterparty = tx.counterparty,
+                    note = tx.note,
+                )
+            }
+            AiAnalysisExportEngine.build(
+                input = AiAnalysisExportInput(
+                    snapshot = q.snapshot,
+                    budgetMode = settings.budgetMode,
+                    monthlyBudgetMinor = settings.monthlyBudgetMinor,
+                    dailyBudgetMinor = settings.dailyBudgetMinor,
+                    todayIso = q.todayIso,
+                    txMetaById = txMeta,
+                ),
+                options = options,
+            )
+        }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {

@@ -70,6 +70,7 @@ import app.yuliang.android.ui.capture.PendingCaptureScreen
 import app.yuliang.android.ui.components.QuickAddSheet
 import app.yuliang.android.ui.components.YuliangDecelerateEasing
 import app.yuliang.android.ui.components.YuliangHairlineDivider
+import app.yuliang.android.ui.export.AiAnalysisExportScreen
 import app.yuliang.android.ui.forecast.ForecastHubScreen
 import app.yuliang.android.ui.forecast.ForecastHubSection
 import app.yuliang.android.ui.home.HomeScreen
@@ -107,6 +108,7 @@ private object SecondaryRoute {
     const val CATEGORIES = "categories"
     const val BILL_IMPORT = "bill_import"
     const val BACKUP_MIGRATION = "backup_migration"
+    const val AI_ANALYSIS_EXPORT = "ai_analysis_export"
     const val AUTO_CAPTURE_SETTINGS = "auto_capture_settings"
     const val PENDING_CAPTURE = "pending_capture"
 }
@@ -425,6 +427,7 @@ fun YuliangRootApp(viewModel: YuliangViewModel) {
                                         onSelectCustomRange = viewModel::selectAssetCustomRange,
                                         onSelectCalendarMonth = viewModel::selectAssetCalendarMonth,
                                         onNotifyMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                                        onOpenAiAnalysisExport = { navController.navigate(SecondaryRoute.AI_ANALYSIS_EXPORT) },
                                     )
                                 }
 
@@ -520,6 +523,7 @@ fun YuliangRootApp(viewModel: YuliangViewModel) {
                                         onOpenCategories = { navController.navigate(SecondaryRoute.CATEGORIES) },
                                         onOpenBillImport = { navController.navigate(SecondaryRoute.BILL_IMPORT) },
                                         onOpenBackupMigration = { navController.navigate(SecondaryRoute.BACKUP_MIGRATION) },
+                                        onOpenAiAnalysisExport = { navController.navigate(SecondaryRoute.AI_ANALYSIS_EXPORT) },
                                         onOpenAutoCaptureSettings = { navController.navigate(SecondaryRoute.AUTO_CAPTURE_SETTINGS) },
                                         onOpenPendingCapture = { navController.navigate(SecondaryRoute.PENDING_CAPTURE) },
                                     )
@@ -565,6 +569,15 @@ fun YuliangRootApp(viewModel: YuliangViewModel) {
                         onExportBackup = viewModel::exportBackupToStream,
                         onPreviewBackup = viewModel::previewBackupFromStream,
                         onRestoreBackup = viewModel::restoreBackupFromPreview,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(SecondaryRoute.AI_ANALYSIS_EXPORT) {
+                    AiAnalysisExportScreen(
+                        state = state,
+                        onGenerateBundle = viewModel::generateAiAnalysisBundle,
+                        onNotifyMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                         onBack = { navController.popBackStack() },
                     )
                 }

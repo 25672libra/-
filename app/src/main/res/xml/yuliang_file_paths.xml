@@ -3,4 +3,7 @@
     <cache-path
         name="shared_reports"
         path="shared_reports/" />
+    <cache-path
+        name="shared_ai_exports"
+        path="shared_ai_exports/" />
 </paths>

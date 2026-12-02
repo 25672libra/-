@@ -414,11 +414,11 @@ private fun FloatingCaptureCardContent(
         OverlayCardStage.PENDING_COUNTDOWN -> if (autoConfirmSeconds > 0) autoConfirmSeconds else 8
         OverlayCardStage.AUTO_OR_CONFIRMED_UNDO -> if (confirmedFromAuto) 6 else 4
         OverlayCardStage.INFO_ONLY -> if (isPreview) 6 else 8
-        OverlayCardStage.UNDONE_NOTICE -> 2
+        OverlayCardStage.UNDONE_NOTICE -> 3
     }
     var remainingSeconds by remember(stage, result.pendingId, parsed.dedupKey) { mutableIntStateOf(initialCountdown) }
 
-    fun performConfirmPending() {
+    fun performConfirmPending(autoTriggered: Boolean) {
         val pendingId = result.pendingId ?: return
         if (busy) return
         busy = true
@@ -433,14 +433,17 @@ private fun FloatingCaptureCardContent(
                         pendingId = pendingId,
                         expectedEpoch = epoch,
                         operationId = "float_confirm_${pendingId}_${UUID.randomUUID()}",
+                        learnMerchantRule = !autoTriggered,
+                        markAsAutoConfirmed = autoTriggered,
+                        recordAutoTrace = autoTriggered && settings.recordTraces,
                     )
                 }.getOrNull()
             }
             busy = false
             if (txId != null) {
                 confirmedTxId = txId
-                confirmedFromAuto = false
-                statusNotice = "已确认入账"
+                confirmedFromAuto = autoTriggered
+                statusNotice = if (autoTriggered) "已自动记账" else "已确认入账"
                 stage = OverlayCardStage.AUTO_OR_CONFIRMED_UNDO
             } else {
                 onDismiss()
@@ -462,13 +465,14 @@ private fun FloatingCaptureCardContent(
                         expectedEpoch = epoch,
                         operationId = "float_undo_${pendingId}_${UUID.randomUUID()}",
                         allowNegative = true,
+                        returnToPending = true,
                     )
                     true
                 }.getOrDefault(false)
             }
             busy = false
             if (undone) {
-                statusNotice = "已撤销该笔入账"
+                statusNotice = "已撤销入账，已退回待确认队列"
                 stage = OverlayCardStage.UNDONE_NOTICE
             } else {
                 onDismiss()
@@ -481,7 +485,7 @@ private fun FloatingCaptureCardContent(
             OverlayCardStage.PENDING_COUNTDOWN -> if (autoConfirmSeconds > 0) autoConfirmSeconds else 8
             OverlayCardStage.AUTO_OR_CONFIRMED_UNDO -> if (confirmedFromAuto) 6 else 4
             OverlayCardStage.INFO_ONLY -> if (isPreview) 6 else 8
-            OverlayCardStage.UNDONE_NOTICE -> 2
+            OverlayCardStage.UNDONE_NOTICE -> 3
         }
         remainingSeconds = total
         while (remainingSeconds > 0) {
@@ -491,7 +495,7 @@ private fun FloatingCaptureCardContent(
         when (stage) {
             OverlayCardStage.PENDING_COUNTDOWN -> {
                 if (autoConfirmSeconds > 0) {
-                    performConfirmPending()
+                    performConfirmPending(autoTriggered = true)
                 } else {
                     onDismiss()
                 }
@@ -749,7 +753,7 @@ private fun FloatingCaptureCardContent(
                                             text = if (autoConfirmSeconds > 0) "确认 (${remainingSeconds}s)" else "立即确认",
                                             containerColor = colors.primaryAction,
                                             contentColor = colors.onPrimaryAction,
-                                            onClick = { performConfirmPending() },
+                                            onClick = { performConfirmPending(autoTriggered = false) },
                                         )
                                         YuliangCapsule(
                                             text = "编辑",

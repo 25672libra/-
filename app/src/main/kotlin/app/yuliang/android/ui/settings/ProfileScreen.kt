@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Inbox
@@ -95,6 +96,7 @@ fun ProfileScreen(
     onOpenCategories: () -> Unit,
     onOpenBillImport: () -> Unit,
     onOpenBackupMigration: () -> Unit,
+    onOpenAiAnalysisExport: () -> Unit = {},
     onOpenAutoCaptureSettings: () -> Unit = {},
     onOpenPendingCapture: () -> Unit = {},
 ) {
@@ -515,6 +517,13 @@ fun ProfileScreen(
                         title = "备份导出、恢复与旧版 JSON 迁移",
                         subtitle = "SAF 原生备份，兼容旧版 schema v1/v2",
                         onClick = onOpenBackupMigration,
+                    )
+                    YuliangHairlineDivider()
+                    SettingsNavRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "导出给 AI 分析（Gemini / Muse）",
+                        subtitle = "本地生成财务全景与提示词，支持分享、复制或导出 .md / .csv",
+                        onClick = onOpenAiAnalysisExport,
                     )
                 }
             }

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
@@ -122,6 +123,7 @@ fun AssetReportScreen(
     onSelectCustomRange: (startIso: String, endIso: String) -> Unit,
     onSelectCalendarMonth: (yearMonth: String) -> Unit,
     onNotifyMessage: (String) -> Unit,
+    onOpenAiAnalysisExport: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = YuliangTheme.colors
@@ -145,15 +147,27 @@ fun AssetReportScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        // 顶部居中筛选栏 + 右侧分享按钮
+        // 顶部居中筛选栏 + 左侧 AI 分析入口 + 右侧分享按钮
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.xs),
         ) {
+            IconButton(
+                onClick = onOpenAiAnalysisExport,
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = "导出给 AI 分析",
+                    tint = colors.textSecondary,
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .align(Alignment.Center)
+                    .padding(horizontal = 48.dp)
                     .clip(RoundedCornerShape(radius.pill))
                     .clickable(enabled = report != null) { showScopeSheet = true }
                     .padding(horizontal = 12.dp, vertical = 6.dp),

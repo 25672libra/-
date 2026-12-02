@@ -6,6 +6,8 @@ import app.yuliang.android.data.db.YuliangDatabase
 import app.yuliang.android.data.db.entity.CaptureTraceEntity
 import app.yuliang.android.data.db.entity.CapturedEventEntity
 import app.yuliang.android.data.db.entity.MerchantRuleEntity
+import app.yuliang.android.data.prefs.CapturePreferences
+import app.yuliang.android.data.prefs.CaptureSettings
 import app.yuliang.android.data.repository.CaptureIngestAction
 import app.yuliang.android.data.repository.CaptureIngestConfig
 import app.yuliang.android.data.repository.CaptureRepository
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -745,6 +748,216 @@ class CaptureRepositoryTest {
         val afterUndo = captureRepo.getPendingById(pendingId)!!
         assertEquals(PendingStatus.DISCARDED, afterUndo.status)
         assertNull(afterUndo.linkedTxId)
+    }
+
+    @Test
+    fun floatingCountdownAutoConfirmMarksAutoWithoutPollutingMerchantRuleAndAllows180sFusionAndUndo() = runTest {
+        val t0 = clock.millis()
+        val created = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "com.tencent.mm",
+                title = "微信支付",
+                text = "微信支付凭证：向星巴克付款¥32.00",
+                postedAtMillis = t0,
+                notificationKey = "wx-auto-countdown-1",
+            ),
+            CaptureIngestConfig(autoPostEnabled = false, defaultAccountId = "acc-wx"),
+        )
+        assertEquals(CaptureIngestAction.CREATED_PENDING, created.action)
+        val pendingId = created.pendingId!!
+
+        // 模拟悬浮确认卡倒计时自动确认：标记 AUTO、不写入 merchant_rules、记录 AUTO_ENTRY 溯源
+        val txId = captureRepo.confirmPending(
+            pendingId = pendingId,
+            expectedEpoch = epoch,
+            operationId = "op-float-auto-1",
+            learnMerchantRule = false,
+            markAsAutoConfirmed = true,
+            recordAutoTrace = true,
+        )
+
+        val afterConfirm = captureRepo.getPendingById(pendingId)!!
+        assertEquals(PendingStatus.AUTO, afterConfirm.status)
+        assertEquals(txId, afterConfirm.linkedTxId)
+        assertTrue(captureRepo.observeActivePending().first().none { it.id == pendingId })
+        assertTrue(captureRepo.observeRecentAutoPending().first().any { it.id == pendingId })
+        assertNull(db.captureDao().findMerchantRule("星巴克", TransactionType.EXPENSE))
+
+        val traces = captureRepo.observeRecentCaptureTraces().first()
+        assertTrue(
+            traces.any {
+                it.outcome == TraceOutcome.AUTO_ENTRY &&
+                    it.snapshotSummary.contains("悬浮卡倒计时自动入账")
+            },
+        )
+        assertEquals(46_800L, db.ledgerDao().computeAccountBalance("acc-wx"))
+
+        // 60 秒后招行尾号 4321 通知到达 -> 仍可融合补全并将正式流水账户回填为 acc-cmb
+        clock.advanceMillis(60_000L)
+        val bankMerged = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "cmb.pb",
+                title = "招商银行动账提醒",
+                text = "您尾号4321储蓄卡快捷支付支出32.00元",
+                postedAtMillis = clock.millis(),
+                notificationKey = "cmb-auto-countdown-1",
+            ),
+            CaptureIngestConfig(autoPostEnabled = false, defaultAccountId = "acc-wx"),
+        )
+        assertEquals(CaptureIngestAction.MERGED, bankMerged.action)
+        assertEquals(pendingId, bankMerged.pendingId)
+        assertEquals("acc-cmb", db.ledgerDao().getTransactionById(txId)!!.accountId)
+        assertEquals(50_000L, db.ledgerDao().computeAccountBalance("acc-wx"))
+        assertEquals(96_800L, db.ledgerDao().computeAccountBalance("acc-cmb"))
+
+        // 在「近期自动入账」支持一键撤销并恢复账户余额
+        captureRepo.undoAutoCaptured(
+            pendingId = pendingId,
+            expectedEpoch = epoch,
+            operationId = "op-undo-float-auto-1",
+        )
+        assertNull(db.ledgerDao().getTransactionById(txId))
+        assertEquals(100_000L, db.ledgerDao().computeAccountBalance("acc-cmb"))
+        assertEquals(PendingStatus.DISCARDED, captureRepo.getPendingById(pendingId)!!.status)
+    }
+
+    @Test
+    fun editingCapturedTransactionInLedgerLearnsMerchantRuleAndLocksPendingFieldsAgainstLateFusion() = runTest {
+        val t0 = clock.millis()
+        val autoRes = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "com.tencent.mm",
+                title = "微信支付",
+                text = "微信支付凭证：向瑞幸咖啡付款¥25.00，付款方式：零钱",
+                postedAtMillis = t0,
+                notificationKey = "wx-edit-learn-1",
+            ),
+            CaptureIngestConfig(autoPostEnabled = true, defaultAccountId = "acc-wx"),
+        )
+        assertEquals(CaptureIngestAction.AUTO_POSTED, autoRes.action)
+        val txId = autoRes.linkedTxId!!
+        val originalTx = db.ledgerDao().getTransactionById(txId)!!
+
+        // 用户在「账本」中将已入账流水的分类改为“购物”、账户改为“招行卡”
+        ledgerRepo.saveTransaction(
+            LedgerRepository.SaveTransactionCommand(
+                id = originalTx.id,
+                type = originalTx.type,
+                date = originalTx.date,
+                occurredAt = originalTx.occurredAt,
+                amountMinor = originalTx.amountMinor,
+                accountId = "acc-cmb",
+                categoryId = "cat-shop",
+                counterparty = originalTx.counterparty,
+                note = originalTx.note,
+                expectedRevision = originalTx.revision,
+            ),
+            epoch,
+            "op-ledger-edit-1",
+        )
+
+        val learnedRule = db.captureDao().findMerchantRule("瑞幸咖啡", TransactionType.EXPENSE)
+        assertNotNull(learnedRule)
+        assertEquals("cat-shop", learnedRule!!.categoryId)
+        assertEquals("acc-cmb", learnedRule.accountId)
+
+        // 60 秒后后到的跨通道通知合并时，不能覆盖用户在账本中已修改锁定的分类与账户
+        clock.advanceMillis(60_000L)
+        val lateMerge = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "com.eg.android.AlipayGphone",
+                title = "支付成功",
+                text = "向瑞幸咖啡付款25.00元，付款方式：余额",
+                postedAtMillis = clock.millis(),
+                notificationKey = "ali-late-1",
+            ),
+            CaptureIngestConfig(autoPostEnabled = true, defaultAccountId = "acc-wx"),
+        )
+        assertEquals(CaptureIngestAction.MERGED, lateMerge.action)
+        val txAfterMerge = db.ledgerDao().getTransactionById(txId)!!
+        assertEquals("cat-shop", txAfterMerge.categoryId)
+        assertEquals("acc-cmb", txAfterMerge.accountId)
+
+        // 超过 180 秒窗口后再来一笔同商户通知 -> 自动命中账本编辑学到的商户规则
+        clock.advanceMillis(300_000L)
+        val nextCapture = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "com.tencent.mm",
+                title = "微信支付",
+                text = "微信支付凭证：向瑞幸咖啡（望京店）付款¥19.00",
+                postedAtMillis = clock.millis(),
+                notificationKey = "wx-edit-learn-2",
+            ),
+            CaptureIngestConfig(autoPostEnabled = false, defaultAccountId = "acc-wx"),
+        )
+        val nextPending = captureRepo.getPendingById(nextCapture.pendingId!!)!!
+        assertEquals("cat-shop", nextPending.suggestedCategoryId)
+        assertEquals("acc-cmb", nextPending.suggestedAccountId)
+    }
+
+    @Test
+    fun capturePreferencesDefaultsFloatingAutoConfirmToZero() = runTest {
+        assertEquals(0, CaptureSettings().floatingCardAutoConfirmSeconds)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = CapturePreferences(context)
+        assertFalse(prefs.currentSettings().floatingCardEnabled)
+        assertEquals(0, prefs.currentSettings().floatingCardAutoConfirmSeconds)
+    }
+
+    @Test
+    fun undoConfirmedPendingWithReturnToPendingRequeuesItemAndAllowsReconfirm() = runTest {
+        val t0 = clock.millis()
+        val created = captureRepo.ingestNotification(
+            NotificationInput(
+                packageName = "com.tencent.mm",
+                title = "微信支付",
+                text = "微信支付凭证：向星巴克付款¥28.00",
+                postedAtMillis = t0,
+                notificationKey = "wx-requeue-1",
+            ),
+            CaptureIngestConfig(autoPostEnabled = false, defaultAccountId = "acc-wx"),
+        )
+        assertEquals(CaptureIngestAction.CREATED_PENDING, created.action)
+        val pendingId = created.pendingId!!
+
+        // 1. 先点确认入账
+        val firstTxId = captureRepo.confirmPending(
+            pendingId = pendingId,
+            expectedEpoch = epoch,
+            operationId = "op-first-confirm-requeue",
+        )
+        assertNotNull(db.ledgerDao().getTransactionById(firstTxId))
+        assertEquals(47_200L, db.ledgerDao().computeAccountBalance("acc-wx"))
+        assertTrue(captureRepo.observeActivePending().first().none { it.id == pendingId })
+
+        // 2. 悬浮卡点击撤销（returnToPending = true）-> 删流水、恢复余额并退回待确认队列
+        captureRepo.undoConfirmedPending(
+            pendingId = pendingId,
+            expectedEpoch = epoch,
+            operationId = "op-undo-requeue",
+            returnToPending = true,
+        )
+        assertNull(db.ledgerDao().getTransactionById(firstTxId))
+        assertEquals(50_000L, db.ledgerDao().computeAccountBalance("acc-wx"))
+
+        val requeued = captureRepo.getPendingById(pendingId)!!
+        assertEquals(PendingStatus.PENDING, requeued.status)
+        assertNull(requeued.linkedTxId)
+        assertEquals(1, captureRepo.observeUnresolvedCount().first())
+        assertTrue(captureRepo.observeActivePending().first().any { it.id == pendingId })
+
+        // 3. 在待确认队列中修改分类为 cat-shop 并再次确认入账 -> 重新入账且正常学习规则
+        val secondTxId = captureRepo.confirmPending(
+            pendingId = pendingId,
+            categoryId = "cat-shop",
+            expectedEpoch = epoch,
+            operationId = "op-reconfirm-after-undo",
+        )
+        val secondTx = db.ledgerDao().getTransactionById(secondTxId)!!
+        assertEquals("cat-shop", secondTx.categoryId)
+        assertEquals(47_200L, db.ledgerDao().computeAccountBalance("acc-wx"))
+        assertEquals(0, captureRepo.observeUnresolvedCount().first())
+        assertEquals("cat-shop", db.captureDao().findMerchantRule("星巴克", TransactionType.EXPENSE)!!.categoryId)
     }
 
     private suspend fun summarizeCurrentBudgetExpense(): Long {

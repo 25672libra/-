@@ -2,6 +2,7 @@ package app.yuliang.android.data.repository
 
 import androidx.room.withTransaction
 import app.yuliang.android.data.db.YuliangDatabase
+import app.yuliang.android.data.db.dao.CaptureDao
 import app.yuliang.android.data.db.entity.AccountEntity
 import app.yuliang.android.data.db.entity.CaptureTraceEntity
 import app.yuliang.android.data.db.entity.CapturedEventEntity
@@ -114,6 +115,48 @@ class CaptureRepository(
         const val MAX_RAW_EVENTS: Int = 2000
         const val MAX_CAPTURE_TRACES: Int = 1000
         const val MAX_MERCHANT_RULES: Int = 500
+
+        /**
+         * 在既有数据库事务中按归一化商户名学习或强化一条商户规则（hits + 1 + 500 条 LRU 淘汰）。
+         */
+        internal suspend fun learnMerchantRuleInTx(
+            captureDao: CaptureDao,
+            counterparty: String,
+            txType: TransactionType,
+            categoryId: String,
+            accountId: String?,
+            now: Long,
+        ) {
+            if (categoryId == LedgerRepository.SYSTEM_INCOME_REFUND_ID) return
+            val matchKey = MerchantNormalizer.normalize(counterparty)
+            if (matchKey.isEmpty()) return
+
+            val existing = captureDao.findMerchantRule(matchKey, txType)
+            if (existing != null) {
+                captureDao.upsertMerchantRule(
+                    existing.copy(
+                        categoryId = categoryId,
+                        accountId = accountId ?: existing.accountId,
+                        hits = existing.hits + 1,
+                        updatedAt = now,
+                    ),
+                )
+            } else {
+                captureDao.upsertMerchantRule(
+                    MerchantRuleEntity(
+                        matchKey = matchKey,
+                        txType = txType,
+                        categoryId = categoryId,
+                        accountId = accountId,
+                        hits = 1,
+                        updatedAt = now,
+                    ),
+                )
+            }
+            if (captureDao.countMerchantRules() > MAX_MERCHANT_RULES) {
+                captureDao.trimMerchantRulesLru(MAX_MERCHANT_RULES)
+            }
+        }
     }
 
     fun observeActivePending(): Flow<List<PendingTransactionEntity>> = captureDao.observeActivePending()
@@ -638,7 +681,7 @@ class CaptureRepository(
     }
 
     /**
-     * 确认 PENDING / ASK 条目写入正式流水，同时自动学习/强化一条 merchant_rules（hits + 1，上限 500 条 LRU）。
+     * 确认 PENDING / ASK 条目写入正式流水，可选学习 merchant_rules 与标记为 AUTO（悬浮卡倒计时自动确认）。
      */
     suspend fun confirmPending(
         pendingId: Long,
@@ -653,10 +696,14 @@ class CaptureRepository(
         allowNegative: Boolean = true,
         expectedEpoch: String,
         operationId: String,
+        learnMerchantRule: Boolean = true,
+        markAsAutoConfirmed: Boolean = false,
+        recordAutoTrace: Boolean = false,
     ): String {
         val payloadKey = listOf(
             "confirmPending", pendingId, accountId, categoryId, counterparty?.trim(),
             note?.trim(), amountMinor, dateOverride, budgetExcluded, aaShares, allowNegative,
+            learnMerchantRule, markAsAutoConfirmed,
         ).joinToString("|")
 
         val refs = ledgerRepository.executeCommand(operationId, expectedEpoch, "confirmPending", payloadKey) {
@@ -734,7 +781,7 @@ class CaptureRepository(
 
             captureDao.updatePending(
                 pending.copy(
-                    status = PendingStatus.CONFIRMED,
+                    status = if (markAsAutoConfirmed) PendingStatus.AUTO else PendingStatus.CONFIRMED,
                     amountMinor = finalAmount,
                     counterparty = finalCounterparty,
                     note = finalNote,
@@ -744,13 +791,28 @@ class CaptureRepository(
                 ),
             )
 
-            learnMerchantRuleInTx(
-                counterparty = finalCounterparty,
-                txType = pending.type,
-                categoryId = targetCatId,
-                accountId = targetAccId,
-                now = now,
-            )
+            if (learnMerchantRule) {
+                learnMerchantRuleInTx(
+                    counterparty = finalCounterparty,
+                    txType = pending.type,
+                    categoryId = targetCatId,
+                    accountId = targetAccId,
+                    now = now,
+                )
+            }
+            if (markAsAutoConfirmed && recordAutoTrace) {
+                recordTraceInTx(
+                    channel = pending.sourceChannel,
+                    packageName = pending.sourcePackage,
+                    matchedRule = pending.matchedRule,
+                    dedupKey = pending.dedupKey,
+                    outcome = TraceOutcome.AUTO_ENTRY,
+                    amountMinor = finalAmount,
+                    counterparty = finalCounterparty,
+                    summary = "悬浮卡倒计时自动入账 tx=$txId",
+                    now = now,
+                )
+            }
             listOf(txId)
         }
         return refs.single()
@@ -1066,14 +1128,15 @@ class CaptureRepository(
     )
 
     /**
-     * 统一原子撤销已入账条目（支持 AUTO 与悬浮卡倒计时刚刚确认的 CONFIRMED）：
-     * 删除关联正式流水并将 pending 状态回标为 DISCARDED、清空 linkedTxId，防止悬空引用。
+     * 统一原子撤销已入账条目（支持 AUTO 与悬浮卡确认的 CONFIRMED）：
+     * 删除关联正式流水并清空 linkedTxId；可选择退回待确认队列（PENDING）或标记为已丢弃（DISCARDED）。
      */
     suspend fun undoConfirmedPending(
         pendingId: Long,
         expectedEpoch: String,
         operationId: String,
         allowNegative: Boolean = true,
+        returnToPending: Boolean = false,
     ): String = undoPendingEntry(
         pendingId = pendingId,
         allowedStatuses = setOf(PendingStatus.AUTO, PendingStatus.CONFIRMED),
@@ -1082,6 +1145,7 @@ class CaptureRepository(
         expectedEpoch = expectedEpoch,
         operationId = operationId,
         allowNegative = allowNegative,
+        targetStatus = if (returnToPending) PendingStatus.PENDING else PendingStatus.DISCARDED,
     )
 
     private suspend fun undoPendingEntry(
@@ -1092,8 +1156,9 @@ class CaptureRepository(
         expectedEpoch: String,
         operationId: String,
         allowNegative: Boolean,
+        targetStatus: PendingStatus = PendingStatus.DISCARDED,
     ): String {
-        val payloadKey = "$payloadPrefix:$pendingId:$allowNegative"
+        val payloadKey = "$payloadPrefix:$pendingId:$allowNegative:${targetStatus.name}"
         val refs = ledgerRepository.executeCommand(operationId, expectedEpoch, commandName, payloadKey) {
             val pending = captureDao.getPendingById(pendingId)
                 ?: throw IllegalArgumentException("记录不存在")
@@ -1132,7 +1197,7 @@ class CaptureRepository(
 
             captureDao.updatePending(
                 pending.copy(
-                    status = PendingStatus.DISCARDED,
+                    status = targetStatus,
                     linkedTxId = null,
                 ),
             )
@@ -1186,35 +1251,14 @@ class CaptureRepository(
         accountId: String?,
         now: Long,
     ) {
-        if (categoryId == LedgerRepository.SYSTEM_INCOME_REFUND_ID) return
-        val matchKey = MerchantNormalizer.normalize(counterparty)
-        if (matchKey.isEmpty()) return
-
-        val existing = captureDao.findMerchantRule(matchKey, txType)
-        if (existing != null) {
-            captureDao.upsertMerchantRule(
-                existing.copy(
-                    categoryId = categoryId,
-                    accountId = accountId ?: existing.accountId,
-                    hits = existing.hits + 1,
-                    updatedAt = now,
-                ),
-            )
-        } else {
-            captureDao.upsertMerchantRule(
-                MerchantRuleEntity(
-                    matchKey = matchKey,
-                    txType = txType,
-                    categoryId = categoryId,
-                    accountId = accountId,
-                    hits = 1,
-                    updatedAt = now,
-                ),
-            )
-        }
-        if (captureDao.countMerchantRules() > MAX_MERCHANT_RULES) {
-            captureDao.trimMerchantRulesLru(MAX_MERCHANT_RULES)
-        }
+        Companion.learnMerchantRuleInTx(
+            captureDao = captureDao,
+            counterparty = counterparty,
+            txType = txType,
+            categoryId = categoryId,
+            accountId = accountId,
+            now = now,
+        )
     }
 
     private suspend fun recordRawEventInTx(

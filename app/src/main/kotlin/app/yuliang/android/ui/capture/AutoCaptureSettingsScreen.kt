@@ -617,7 +617,7 @@ fun AutoCaptureSettingsScreen(
                     }
                     CaptureSwitchRow(
                         title = "启用悬浮确认卡与撤销条",
-                        subtitle = "捕获新交易后在屏幕顶部弹出确认卡，支持倒计时自动入账与一键撤销；受限时自动回落本地横幅。",
+                        subtitle = "捕获新交易后在屏幕顶部弹出确认卡；默认仅展示并保留在待确认队列，如需自动入账可在下方开启倒计时；受限时自动回落本地横幅。",
                         checked = cfg.floatingCardEnabled,
                         onCheckedChange = onFloatingCardEnabledChange,
                     )
@@ -667,7 +667,7 @@ fun AutoCaptureSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         listOf(
-                            0 to "关闭(仅展示)",
+                            0 to "关闭(仅展示·推荐)",
                             3 to "3秒",
                             5 to "5秒",
                             8 to "8秒",
@@ -681,6 +681,16 @@ fun AutoCaptureSettingsScreen(
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (cfg.floatingCardAutoConfirmSeconds == 0) {
+                            "仅展示悬浮提醒卡，交易保留在「待确认账单」队列中等待 180 秒跨通道补全与手动核对。"
+                        } else {
+                            "倒计时结束将自动入账（可在待确认队列「近期自动入账」撤销，不自动写入商户规则，手动确认或账本编辑后才学习）。"
+                        },
+                        style = typography.caption,
+                        color = colors.textSecondary,
+                    )
                 }
             }
 

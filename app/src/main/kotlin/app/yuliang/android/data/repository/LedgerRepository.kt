@@ -12,6 +12,7 @@ import app.yuliang.android.data.db.entity.LocalMetaEntity
 import app.yuliang.android.data.db.entity.TransactionEntity
 import app.yuliang.core.calendar.AccountingPeriod
 import app.yuliang.core.calendar.LedgerDate
+import app.yuliang.core.capture.CaptureFieldLock
 import app.yuliang.core.ledger.BalanceCalculator
 import app.yuliang.core.model.AccountSnapshot
 import app.yuliang.core.model.AccountType
@@ -607,6 +608,82 @@ class LedgerRepository(
                     }
                 }
             }
+
+            val captureDao = db.captureDao()
+            val canLearnMerchantRule = (entity.type == TransactionType.EXPENSE || entity.type == TransactionType.INCOME) &&
+                entity.categoryId != null &&
+                entity.categoryId != SYSTEM_INCOME_REFUND_ID &&
+                entity.refundMark != RefundMark.REFUND_INCOME &&
+                entity.counterparty.isNotBlank()
+            if (canLearnMerchantRule) {
+                val isCapturedTx = old?.txSource in setOf(
+                    TxSource.CAPTURE_NOTIFICATION,
+                    TxSource.CAPTURE_A11Y,
+                    TxSource.CAPTURE_SMS,
+                )
+                val classificationChanged = old == null ||
+                    entity.categoryId != old.categoryId ||
+                    entity.accountId != old.accountId ||
+                    entity.counterparty != old.counterparty
+                if (classificationChanged || isCapturedTx) {
+                    CaptureRepository.learnMerchantRuleInTx(
+                        captureDao = captureDao,
+                        counterparty = entity.counterparty,
+                        txType = entity.type,
+                        categoryId = entity.categoryId!!,
+                        accountId = entity.accountId,
+                        now = now,
+                    )
+                }
+            }
+
+            if (old != null) {
+                val linkedPending = captureDao.getPendingByLinkedTxId(entity.id)
+                if (linkedPending != null) {
+                    var mask = linkedPending.userEditedFieldsMask
+                    if (entity.type != old.type) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.TYPE)
+                    }
+                    if (entity.amountMinor != old.amountMinor) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.AMOUNT)
+                    }
+                    if (entity.counterparty != old.counterparty) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.COUNTERPARTY)
+                    }
+                    if (entity.note != old.note) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.NOTE)
+                    }
+                    if (entity.categoryId != old.categoryId) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.CATEGORY)
+                    }
+                    if (entity.accountId != old.accountId) {
+                        mask = CaptureFieldLock.lock(mask, CaptureFieldLock.ACCOUNT)
+                    }
+                    val updatedCategoryId = if (entity.type == TransactionType.INCOME || entity.type == TransactionType.EXPENSE) {
+                        entity.categoryId
+                    } else {
+                        linkedPending.suggestedCategoryId
+                    }
+                    val updatedType = if (entity.type == TransactionType.INCOME || entity.type == TransactionType.EXPENSE) {
+                        entity.type
+                    } else {
+                        linkedPending.type
+                    }
+                    val updatedPending = linkedPending.copy(
+                        type = updatedType,
+                        amountMinor = entity.amountMinor,
+                        counterparty = entity.counterparty,
+                        note = entity.note,
+                        suggestedCategoryId = updatedCategoryId,
+                        suggestedAccountId = entity.accountId,
+                        userEditedFieldsMask = mask,
+                    )
+                    if (updatedPending != linkedPending) {
+                        captureDao.updatePending(updatedPending)
+                    }
+                }
+            }
+
             listOf(entity.id)
         }
     }

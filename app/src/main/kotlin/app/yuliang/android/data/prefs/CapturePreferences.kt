@@ -22,7 +22,7 @@ data class CaptureSettings(
     val accessibilityCaptureEnabled: Boolean = false,
     val smsCaptureEnabled: Boolean = false,
     val floatingCardEnabled: Boolean = false,
-    val floatingCardAutoConfirmSeconds: Int = 5,
+    val floatingCardAutoConfirmSeconds: Int = 0,
 )
 
 private val Context.yuliangCaptureDataStore: DataStore<Preferences> by preferencesDataStore(name = "yuliang_capture_prefs")
@@ -57,7 +57,7 @@ class CapturePreferences(private val context: Context) {
             accessibilityCaptureEnabled = prefs[Keys.accessibilityCaptureEnabled] ?: false,
             smsCaptureEnabled = prefs[Keys.smsCaptureEnabled] ?: false,
             floatingCardEnabled = prefs[Keys.floatingCardEnabled] ?: false,
-            floatingCardAutoConfirmSeconds = (prefs[Keys.floatingCardAutoConfirmSeconds] ?: 5).coerceIn(0, 30),
+            floatingCardAutoConfirmSeconds = (prefs[Keys.floatingCardAutoConfirmSeconds] ?: 0).coerceIn(0, 30),
         )
     }
 

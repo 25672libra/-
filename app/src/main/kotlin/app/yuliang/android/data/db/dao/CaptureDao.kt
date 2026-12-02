@@ -60,6 +60,9 @@ interface CaptureDao {
     @Query("SELECT * FROM pending_transactions WHERE dedup_key = :dedupKey LIMIT 1")
     suspend fun getPendingByDedupKey(dedupKey: String): PendingTransactionEntity?
 
+    @Query("SELECT * FROM pending_transactions WHERE linked_tx_id = :txId LIMIT 1")
+    suspend fun getPendingByLinkedTxId(txId: String): PendingTransactionEntity?
+
     @Query("SELECT * FROM pending_transactions WHERE status = :status ORDER BY captured_at ASC, id ASC")
     suspend fun getPendingByStatus(status: PendingStatus): List<PendingTransactionEntity>
 
