@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/Room-2.7.1-0F9D58?style=flat-square&logo=sqlite&logoColor=white" alt="Room 2.7.1" />
   <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20No%20INTERNET-10B981?style=flat-square" alt="100% Offline" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Non--Commercial-F59E0B?style=flat-square" alt="Non-Commercial License" /></a>
 </p>
 
 <p>
@@ -104,10 +104,10 @@
 - **主流账单直导**：支持微信 / 支付宝 CSV 与 XLSX 账单本地解析（内置 XML 解析 XXE 防护），亦支持从系统文件管理器或其他应用直接“分享到余量”触发导入。
 - **SAF 本地备份与迁移**：通过 Android Storage Access Framework 导出/恢复全量本地 JSON 备份，并兼容旧版（v1 / v2）备份格式无损迁移。
 
-### 7. 纯离线 AI 财务分析导出（支持 Gemini / Muse）
+### 7. 纯离线 AI 财务分析导出（支持 ChatGPT / Claude / Gemini / DeepSeek 等主流 AI）
 - **五大维度全景打包**：纯本地将承诺后余量、预算节奏、区间收支结构与近 6 期趋势、固定账单/专款目标及 30/90 天现金流预测整理为 Markdown 报告，并同步生成带 UTF-8 BOM 与防公式注入转义的完整区间 `.csv` 流水明细。
 - **内置提问视角与隐私脱敏**：提供「全面财务体检 / 省钱与消费诊断 / 现金流与消费评估 / 纯数据」4 套视角，支持一键隐藏真实账户名、交易对方与备注，发送前可全文预览核对。
-- **全端离线交接（零新增权限）**：保持永久不申请 `INTERNET` 权限，支持 Android 系统分享直达 Gemini / Muse（超长自动切换 `.md` 文件分享）、一键复制全文、多文件分享 `.md + .csv`，以及通过 SAF 保存本地文件供电脑/网页端上传；入口位于「我的 → 导出给 AI 分析」与「资产」Tab 顶部左侧星标按钮。
+- **全端离线交接（零新增权限）**：保持永久不申请 `INTERNET` 权限，支持 Android 系统分享直达 ChatGPT、Claude、Gemini、DeepSeek、豆包、Kimi 等主流 AI 应用（超长自动切换 `.md` 文件分享）、一键复制全文、多文件分享 `.md + .csv`，以及通过 SAF 保存本地文件供电脑/网页端上传；入口位于「我的 → 导出给 AI 分析」与「资产」Tab 顶部左侧星标按钮。
 
 ---
 
@@ -233,7 +233,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - [x] **Phase 3**：通知监听 + 可选无障碍 + 可选新到动账短信三通道融合自动记账、悬浮确认卡与分品牌保活自愈
 - [x] **Phase 4**：悬浮卡实时余量刹车警示条、原生 `JobScheduler` 固定账单定时提醒与全局微动效打磨
 - [x] **Phase 5**：底部「资产」Tab（多视角净资产曲线、月历/柱状图收支分析、本地长图分享）与账户安全删除
-- [x] **AI 分析交接**：纯离线「导出给 AI 分析（支持 Gemini / Muse）」全景打包、隐私脱敏与系统分享 / 复制 / SAF 文件导出
+- [x] **AI 分析交接**：纯离线「导出给 AI 分析（支持 ChatGPT / Claude / Gemini / DeepSeek 等主流 AI）」全景打包、隐私脱敏与系统分享 / 复制 / SAF 文件导出
 - [x] **境外卡与汇兑损耗**：新增境外卡账户类型、转出/实收双金额转账、默认不计入预算但计入分析的汇兑损耗/收益统计，以及编辑与删除原子联动
 - [ ] **持续演进**：整体 UI 美术质感进一步升级、更多国产 ROM 机型真机保活适配与实机预览图补充
 
@@ -241,7 +241,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源，你可以自由使用、修改与分发，只需保留原始版权与许可声明。
+本项目采用 [非商业开源许可协议（Non-Commercial License）](LICENSE)：你可以自由地用于**个人学习、研究与非商业使用、修改和分发**（需保留原始版权与协议声明），**严禁任何形式的商业用途**。如需商业授权，请联系作者另行获取书面许可。
 
 ---
 

@@ -1,21 +1,24 @@
-MIT License
+Non-Commercial Software License (禁止商用开源许可协议)
 
 Copyright (c) 2026 25672libra
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. 许可授权（Grant of License）
+在遵守本协议全部条款的前提下，版权持有人特此授予您免费、全球性、非排他性、不可转让的许可，允许您仅出于**个人学习、研究或非商业目的**使用、复制、修改、编译及分发本软件及其源代码（以下简称“本软件”）。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. 非商业限制（Non-Commercial Use Only）
+本软件**严禁任何形式的商业用途**。未经版权持有人事先书面许可，您不得将本软件（无论是否经过修改）的全部或部分用于以下任何场景：
+- 直接或间接出售、出租、许可收费或提供付费托管/SaaS 服务；
+- 集成到任何商业产品、付费应用、含商业广告或内购变现的软件中；
+- 用于企业内部生产运营、商业推广、外包交付或任何以营利为直接或间接目的的活动。
+如需商业授权，请通过仓库主页联系版权持有人另行获取书面授权。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. 署名与条款保留（Attribution & Notice）
+任何对本软件或其修改版本的复制与非商业再分发，均须保留上述版权声明、本许可协议全文及原作者出处说明，不得移除或篡改原有版权与来源标识。
+
+4. 免责声明（Disclaimer of Warranty & Limitation of Liability）
+本软件按“现状”（AS IS）提供，不附带任何明示或暗示的担保，包括但不限于适销性、特定用途适用性及不侵权担保。在任何情况下，版权持有人均不对因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊或后果性损害承担责任。
+
+---
+
+English Summary:
+Permission is hereby granted, free of charge, to use, copy, modify, and distribute this software and its documentation strictly for personal, educational, and non-commercial purposes, provided that the copyright notice and this license notice are retained in all copies or substantial portions of the software. Any commercial use, resale, monetization, or inclusion in commercial products/services is strictly prohibited without prior written permission from the copyright holder. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

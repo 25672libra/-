@@ -521,7 +521,7 @@ fun ProfileScreen(
                     YuliangHairlineDivider()
                     SettingsNavRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = "导出给 AI 分析（Gemini / Muse）",
+                        title = "导出给 AI 分析",
                         subtitle = "本地生成财务全景与提示词，支持分享、复制或导出 .md / .csv",
                         onClick = onOpenAiAnalysisExport,
                     )

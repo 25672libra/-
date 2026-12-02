@@ -67,7 +67,7 @@ import app.yuliang.core.export.AiAnalysisRange
 import app.yuliang.core.export.AiPromptPreset
 
 /**
- * 纯本地「导出给 AI 分析（Gemini / Muse）」页面：
+ * 纯本地「导出给 AI 分析（支持主流 AI）」页面：
  * - 零联网权限，在本地将余量、预算节奏、分类收支、固定账单、30/90 天预测及明细打包；
  * - 支持手机端系统分享（文本 / .md + .csv 附件）、一键复制以及电脑/网页端 SAF 保存 .md / .csv；
  * - 支持隐私脱敏开关与发送前全文预览。
@@ -151,7 +151,7 @@ fun AiAnalysisExportScreen(
     ) {
         YuliangTopBar(
             title = "导出给 AI 分析",
-            subtitle = "纯本地生成 · 支持 Gemini / Muse",
+            subtitle = "纯本地生成 · 适配 ChatGPT / Claude / Gemini / DeepSeek",
             onBack = onBack,
         )
 
@@ -189,7 +189,7 @@ fun AiAnalysisExportScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "余量不联网、不上传任何账本数据。此功能只在本地整理财务全景与提示词，方便你通过分享、复制或文件导出交给 Gemini、Muse 或其他 AI 助手分析。",
+                        text = "余量不联网、不上传任何账本数据。此功能只在本地整理财务全景与提示词，方便你通过分享、复制或文件导出交给 ChatGPT、Claude、Gemini、DeepSeek 等主流 AI 助手分析。",
                         style = typography.caption,
                         color = colors.textSecondary,
                     )
@@ -339,14 +339,14 @@ fun AiAnalysisExportScreen(
 
             // 交接操作卡
             item {
-                YuliangSectionHeader(title = "发送到 Gemini / Muse")
+                YuliangSectionHeader(title = "发送到主流 AI 助手")
             }
             item {
                 val readyBundle = bundle
                 val enabled = readyBundle != null && !isGenerating
                 YuliangCard {
                     YuliangPrimaryButton(
-                        text = if (isGenerating) "正在整理财务分析包…" else "分享给 Gemini / Muse（文本）",
+                        text = if (isGenerating) "正在整理财务分析包…" else "分享给 AI 助手（文本）",
                         enabled = enabled,
                         onClick = {
                             val target = readyBundle ?: return@YuliangPrimaryButton
@@ -373,7 +373,7 @@ fun AiAnalysisExportScreen(
                                 val target = readyBundle ?: return@OutlinedButton
                                 AiAnalysisShareHelper.copyMarkdownToClipboard(context, target)
                                     .onSuccess {
-                                        onNotifyMessage("已复制分析包（${target.markdownCharCount} 字），可直接粘贴给 Gemini / Muse")
+                                        onNotifyMessage("已复制分析包（${target.markdownCharCount} 字），可直接粘贴给 ChatGPT / Claude / Gemini / DeepSeek")
                                     }
                                     .onFailure { err ->
                                         onNotifyMessage(err.message ?: "复制失败")
@@ -429,7 +429,7 @@ fun AiAnalysisExportScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "保存到本地（适合电脑或网页版 Gemini / Muse 上传）",
+                            text = "保存到本地（适合电脑或网页版主流 AI 上传）",
                             style = typography.caption,
                             color = colors.textSecondary,
                         )

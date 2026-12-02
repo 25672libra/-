@@ -82,7 +82,7 @@ data class AiAnalysisBundle(
 /**
  * 纯本地 AI 财务分析打包引擎（零持久化副作用、零网络依赖）：
  * 将个人财务全景（承诺后余量、预算节奏、区间收支与分类排行、固定账单与专款目标、30/90 天预测及明细 CSV）
- * 格式化为适配 Gemini / Muse 的高质量中文 Markdown 分析包与 RFC-4180 CSV。
+ * 格式化为适配 ChatGPT / Claude / Gemini / DeepSeek 等主流 AI 的高质量中文 Markdown 分析包与 RFC-4180 CSV。
  */
 object AiAnalysisExportEngine {
 

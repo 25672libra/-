@@ -13,7 +13,7 @@ import java.io.OutputStream
 /**
  * 纯本地 AI 财务分析报告交接辅助工具：
  * - 一键复制完整 Markdown 报告与提示词；
- * - 调起 Android 系统分享给 Gemini / Muse 等应用（支持纯文本、.md 单文件及 .md + .csv 多文件）；
+ * - 调起 Android 系统分享给 ChatGPT / Claude / Gemini / DeepSeek 等主流 AI 应用（支持纯文本、.md 单文件及 .md + .csv 多文件）；
  * - 超过 Binder 安全阈值时自动降级为 .md 文件分享，避免 TransactionTooLargeException；
  * - 支持通过 SAF OutputStream 保存本地 .md / .csv 文件。
  */
@@ -53,7 +53,7 @@ object AiAnalysisShareHelper {
     }
 
     /**
-     * 优先通过纯文本直传（Gemini / Muse 手机端最便捷的接收方式）；
+     * 优先通过纯文本直传（主流 AI 手机端最便捷的接收方式）；
      * 若 Markdown 报告超过 Binder 安全字节上限，自动降级为 .md 文件分享并返回 false。
      */
     fun shareTextToAi(
@@ -70,7 +70,7 @@ object AiAnalysisShareHelper {
             putExtra(Intent.EXTRA_SUBJECT, "余量财务分析包（${bundle.startIso} ~ ${bundle.endIso}）")
             putExtra(Intent.EXTRA_TEXT, bundle.markdownReport)
         }
-        val chooser = Intent.createChooser(shareIntent, "分享给 Gemini / Muse").apply {
+        val chooser = Intent.createChooser(shareIntent, "分享给 AI 助手").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -88,7 +88,7 @@ object AiAnalysisShareHelper {
             mdFile,
         )
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            // 使用 text/plain 以确保 Gemini / Muse 等主流 AI 应用出现在系统分享面板中
+            // 使用 text/plain 以确保 ChatGPT / Claude / Gemini / DeepSeek 等主流 AI 应用出现在系统分享面板中
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, "余量财务分析报告（${bundle.startIso} ~ ${bundle.endIso}）")
