@@ -16,6 +16,11 @@
 </p>
 
 <p>
+  <a href="https://github.com/25672libra/-/releases/latest/download/yuliang-android.apk"><img src="https://img.shields.io/badge/下载最新版_APK-yuliang--android.apk-10B981?style=for-the-badge&logo=android&logoColor=white" alt="直接下载最新版 APK" /></a>
+</p>
+
+<p>
+  <a href="#直接下载安装">下载 APK</a> •
   <a href="#为什么做余量">设计理念</a> •
   <a href="#界面预览">界面预览</a> •
   <a href="#核心功能">核心功能</a> •
@@ -175,6 +180,18 @@ yuliang-android/
 - **金额全整数分存储**：核心领域与数据库全部使用 `Long`（分）表达金额，界面统一启用等宽数字（`tnum`），杜绝浮点舍入误差与数值跳动。
 - **财务写操作一致可控**：所有账务写入经由统一的 `CommandReceipt` 幂等校验与 `revision` 乐观锁保护，保障并发写入和跨源记账时的数据一致性。
 - **零硬编码 Design Token**：全应用遵循明/暗双主题语义 Token，深色模式通过三层深海蓝灰明度差与微亮描边建立克制的视觉层次。
+
+---
+
+## 直接下载安装
+
+- 👉 **[直接下载最新版 APK（yuliang-android.apk）](https://github.com/25672libra/-/releases/latest/download/yuliang-android.apk)**（永久直链，自动指向最新 Release）
+- 📦 **[查看全部发布版本与更新日志](https://github.com/25672libra/-/releases/latest)**
+
+> **安装提示**
+> - 支持 **Android 8.0（API 26）及以上**机型；首次侧载请在系统弹窗中开启“允许来自此来源的应用”。
+> - 应用采用**纯离线架构**（`AndroidManifest.xml` 永久不声明 `INTERNET` 权限），不会上传任何个人账本数据。
+> - 同签名新版 APK 可直接覆盖安装升级，完整保留手机端已有账本、计划与专款数据。
 
 ---
 
